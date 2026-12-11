@@ -1,16 +1,20 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { PrivacyModal } from '@/components/ui/PrivacyModal';
 import {
   ANALYTICS_CHANGED_EVENT, ANALYTICS_SETTINGS_EVENT, ANALYTICS_STORAGE_KEY,
-  getAnalyticsDecision, setAnalyticsDecision,
+  getAnalyticsDecision, setAnalyticsDecision, retryPendingAnalyticsDecision,
 } from '@/lib/analytics/consent';
+import { ANALYTICS_NOTICE } from '@/lib/analytics/notice';
 
 export function CookieBanner() {
   const [visible, setVisible] = useState(false);
   const [policyOpen, setPolicyOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const attempt = useRef(0);
 
   useEffect(() => {
     const sync = () => setVisible(getAnalyticsDecision() === null);
@@ -19,6 +23,7 @@ export function CookieBanner() {
       if (event.key === ANALYTICS_STORAGE_KEY || event.key === null) sync();
     };
     sync();
+    void retryPendingAnalyticsDecision();
     window.addEventListener(ANALYTICS_SETTINGS_EVENT, open);
     window.addEventListener(ANALYTICS_CHANGED_EVENT, sync);
     window.addEventListener('storage', onStorage);
@@ -29,9 +34,18 @@ export function CookieBanner() {
     };
   }, []);
 
-  const choose = (decision: 'accepted' | 'rejected') => {
-    setAnalyticsDecision(decision);
-    setVisible(false);
+  const choose = async (decision: 'accepted' | 'rejected') => {
+    const current = ++attempt.current;
+    setError('');
+    setSaving(decision === 'accepted');
+    if (decision === 'rejected') setVisible(false);
+    try {
+      await setAnalyticsDecision(decision);
+    } catch {
+      if (current === attempt.current) setError('Не удалось сохранить выбор. Попробуйте ещё раз или продолжите без аналитики.');
+    } finally {
+      if (current === attempt.current) setSaving(false);
+    }
   };
 
   return (
@@ -44,19 +58,20 @@ export function CookieBanner() {
             <div role="region" aria-label="Настройки аналитики"
               className="w-full max-w-[820px] bg-ink/95 text-white rounded-2xl px-5 py-4 shadow-[0_8px_32px_rgba(0,0,0,.35)]">
               <p className="m-0 text-[14px] leading-relaxed text-white/90">
-                С вашего согласия Яндекс Метрика использует cookie и Вебвизор для анализа посещений сайта.{' '}
+                {ANALYTICS_NOTICE.introduction}{' '}{ANALYTICS_NOTICE.action}{' '}
                 <button type="button" onClick={() => setPolicyOpen(true)} className="underline text-white">
-                  Условия обработки данных
-                </button>. Можно пользоваться сайтом без аналитики и изменить выбор в подвале.
+                  {ANALYTICS_NOTICE.link}
+                </button>. {ANALYTICS_NOTICE.explanation}
               </p>
+              {error && <p role="alert" className="mt-2 text-[14px] text-white">{error}</p>}
               <div className="mt-3 flex flex-wrap gap-3">
-                <button type="button" onClick={() => choose('accepted')}
-                  className="bg-gold hover:bg-gold-dark text-ink font-bold text-[14px] px-5 py-3 rounded-xl">
-                  Принять
+                <button type="button" onClick={() => void choose('accepted')} disabled={saving}
+                  className="bg-gold hover:bg-gold-dark disabled:opacity-60 text-ink font-bold text-[14px] px-5 py-3 rounded-xl">
+                  {saving ? 'Сохраняем…' : ANALYTICS_NOTICE.acceptButton}
                 </button>
-                <button type="button" onClick={() => choose('rejected')}
+                <button type="button" onClick={() => void choose('rejected')}
                   className="bg-white text-ink hover:bg-white/90 font-bold text-[14px] px-5 py-3 rounded-xl">
-                  Без аналитики
+                  {ANALYTICS_NOTICE.rejectButton}
                 </button>
               </div>
             </div>

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "test:privacy": "node scripts/check-privacy.cjs"
+    "test:privacy": "node scripts/check-privacy.cjs",
+    "test:analytics-consent": "node scripts/check-analytics-consent.cjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",

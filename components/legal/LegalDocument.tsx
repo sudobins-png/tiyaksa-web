@@ -2,12 +2,13 @@ import {
   ANALYTICS_CONSENT_VERSION, PERSONAL_DATA_CONSENT_VERSION, PRIVACY_VERSION,
   personalDataOperator as operator,
 } from '@/lib/config/privacy';
+import { ANALYTICS_DOCUMENT } from '@/lib/analytics/notice';
 
 export type LegalDocumentKind = 'policy' | 'consent' | 'analytics';
 export const legalDocumentInfo = {
   policy: { title: 'Политика обработки персональных данных', path: '/privacy', version: PRIVACY_VERSION },
   consent: { title: 'Согласие на обработку персональных данных', path: '/consent', version: PERSONAL_DATA_CONSENT_VERSION },
-  analytics: { title: 'Согласие на использование Яндекс Метрики', path: '/analytics-consent', version: ANALYTICS_CONSENT_VERSION },
+  analytics: { title: ANALYTICS_DOCUMENT.title, path: '/analytics-consent', version: ANALYTICS_CONSENT_VERSION },
 } as const;
 
 function OperatorDetails() {
@@ -19,7 +20,7 @@ export function LegalDocument({ kind }: { kind: LegalDocumentKind }) {
   const info = legalDocumentInfo[kind];
   return (
     <div className="article-content text-[16px] leading-relaxed [&_a]:underline [&_a]:text-forest [&_h2]:text-[20px] [&_h2]:mt-6 [&_h2]:mb-3 [&_p]:mb-4">
-      <p>Редакция от 24 ноября 2026 года · Версия {info.version}</p>
+      <p>Редакция от {new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${info.version}T00:00:00Z`))} · Версия {info.version}</p>
       {kind === 'policy' && <>
         <h2>Оператор и область применения</h2>
         <OperatorDetails />
@@ -61,6 +62,11 @@ export function LegalDocument({ kind }: { kind: LegalDocumentKind }) {
           описаны в <a href="https://yandex.ru/support/metrica/ru/general/cookie-usage" target="_blank" rel="noopener noreferrer">документации Метрики</a>
           {' '}и <a href="https://yandex.ru/legal/confidential/" target="_blank" rel="noopener noreferrer">политике Яндекса</a>.
           Отказ не ограничивает работу сайта и отправку заявки. Выбор можно изменить через «Настройки аналитики» в подвале.</p>
+        <p>Для подтверждения выбора на сервере хранится отдельная служебная запись: случайный номер,
+          серверное время, версия и контрольная сумма показанных условий, результат выбора и ссылка на
+          предыдущую запись при её наличии. Номер подтверждения сохраняется также в браузере.
+          Имя, телефон, IP-адрес, рекламные метки и история просмотров в этот журнал не включаются.
+          Сведения используются для подтверждения получения согласия, отказа или изменения выбора.</p>
         <h2>Чат с помощником</h2>
         <p>Для подготовки ответов помощник использует внешний ИИ-сервис Anthropic. В него передаются текст
           сообщений и параметры ремонта, необходимые для ответа. Не вводите в чат телефоны, адреса конкретных
@@ -107,22 +113,10 @@ export function LegalDocument({ kind }: { kind: LegalDocumentKind }) {
       </>}
       {kind === 'analytics' && <>
         <OperatorDetails />
-        <p>Нажимая «Принять» в баннере аналитики, я даю оператору согласие на обработку данных о посещении
-          tiyaksa.ru с использованием Яндекс Метрики (ООО «ЯНДЕКС»), включая Вебвизор и карты кликов.</p>
-        <p>Цели — анализ посещаемости, источников обращений и удобства сайта. Данные — IP-адрес, cookie-идентификаторы,
-          сведения об устройстве и браузере, URL страниц, источник входа, UTM-метки и рекламный идентификатор
-          yclid при их наличии, последующие действия на сайте. Имя и контакты из форм не предназначены для отправки в Метрику.</p>
-        <p>Разрешаю автоматизированные сбор, запись, систематизацию, накопление, хранение, использование,
-          передачу сервису Яндекс Метрика, обезличивание, блокирование и уничтожение этих данных.
-          После принятия в первый просмотр передаётся сохранённый источник входа. Поведенческие события
-          и Вебвизор учитываются с момента запуска счётчика.</p>
-        <p>Выбор сохраняется на устройстве до 180 дней, затем запрашивается повторно. Для отказа или отзыва
-          выберите «Без аналитики» через «Настройки аналитики» в подвале. Сбор этим счётчиком прекратится.
-          Данные, ранее полученные Яндексом, автоматически этим действием не удаляются; по вопросам удаления
-          можно обратиться к оператору на <a href={`mailto:${operator.email}`}>{operator.email}</a>.</p>
-        <p>Сайт и формы доступны при отказе. Это согласие оформлено отдельно от согласия на обработку заявки.
-          Подробности приведены в <a href="/privacy" target="_blank" rel="noopener noreferrer">политике обработки данных</a>
-          {' '}и <a href="https://yandex.ru/legal/confidential/" target="_blank" rel="noopener noreferrer">политике Яндекса</a>.</p>
+        {ANALYTICS_DOCUMENT.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        <p>{ANALYTICS_DOCUMENT.links.map((link, index) => <span key={link.href}>
+          {index > 0 && ' · '}<a href={link.href} target="_blank" rel="noopener noreferrer">{link.title}</a>
+        </span>)}</p>
       </>}
     </div>
   );

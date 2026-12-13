@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useId, useState } from 'react';
+import { motion } from 'framer-motion';
 import { faqItems as defaultFaqItems } from '@/data/faq';
 import { cn } from '@/lib/utils';
 import { SectionHeading } from '@/components/ui/SectionHeading';
@@ -18,6 +18,7 @@ interface FAQProps {
 
 export function FAQ({ items = defaultFaqItems, heading = 'Частые вопросы' }: FAQProps) {
   const [openIdx, setOpenIdx] = useState<number | null>(null);
+  const instanceId = useId();
 
   const toggle = (i: number) => setOpenIdx((prev) => (prev === i ? null : i));
 
@@ -31,6 +32,7 @@ export function FAQ({ items = defaultFaqItems, heading = 'Частые вопр�
         <div className="flex flex-col gap-[14px]">
           {items.map((f, i) => {
             const open = openIdx === i;
+            const answerId = `${instanceId}-answer-${i}`;
             return (
               <div
                 key={i}
@@ -45,6 +47,7 @@ export function FAQ({ items = defaultFaqItems, heading = 'Частые вопр�
                   onClick={() => toggle(i)}
                   className="w-full flex items-center justify-between gap-4 bg-transparent border-none cursor-pointer px-6 py-[22px] text-left font-[inherit]"
                   aria-expanded={open}
+                  aria-controls={answerId}
                 >
                   <span className="font-semibold text-[18px] text-ink leading-snug">{f.q}</span>
                   <motion.span
@@ -59,20 +62,18 @@ export function FAQ({ items = defaultFaqItems, heading = 'Частые вопр�
                   </motion.span>
                 </button>
 
-                <AnimatePresence initial={false}>
-                  {open && (
-                    <motion.div
-                      key="content"
-                      initial={{ height: 0, opacity: 0 }}
-                      animate={{ height: 'auto', opacity: 1 }}
-                      exit={{ height: 0, opacity: 0 }}
-                      transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                      className="overflow-hidden"
-                    >
-                      <p className="m-0 px-6 pb-6 text-base leading-[1.6] text-subtle">{f.a}</p>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                {/* Keep the same answers as FAQPage in the initial HTML.
+                    Crawlers should not need to click to read service terms. */}
+                <motion.div
+                  id={answerId}
+                  initial={false}
+                  animate={{ height: open ? 'auto' : 0, opacity: open ? 1 : 0 }}
+                  transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+                  aria-hidden={!open}
+                  className="overflow-hidden"
+                >
+                  <p className="m-0 px-6 pb-6 text-base leading-[1.6] text-subtle">{f.a}</p>
+                </motion.div>
               </div>
             );
           })}

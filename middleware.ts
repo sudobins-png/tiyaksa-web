@@ -15,7 +15,7 @@ const recentHits = new Map<string, number[]>();
 
 // Уважаемые краулеры не долбят по 10 страниц в секунду с одного IP —
 // но на всякий случай не мешаем им по User-Agent.
-const TRUSTED_BOT_UA = /googlebot|yandexbot|bingbot|mail\.ru_bot|vkrobot|yadirectbot|duckduckbot/i;
+const TRUSTED_BOT_UA = /googlebot|yandexbot|bingbot|oai-searchbot|mail\.ru_bot|vkrobot|yadirectbot|duckduckbot/i;
 
 function isPageNavigation(pathname: string): boolean {
   if (pathname.startsWith('/_next/') || pathname.startsWith('/api/')) return false;

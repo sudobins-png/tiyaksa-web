@@ -5,6 +5,7 @@ import { GridOverlay } from '@/components/ui/GridOverlay';
 import { LEAD_SOURCES } from '@/lib/config/leadSources';
 import { heroContent } from '@/data/content';
 import { useLeadModalStore } from '@/stores/leadModalStore';
+import { useQuizStore } from '@/stores/quizStore';
 
 function PriceBadge({ className = '' }: { className?: string }) {
   return (
@@ -24,6 +25,7 @@ function PriceBadge({ className = '' }: { className?: string }) {
 
 export function Hero() {
   const openLead = useLeadModalStore((s) => s.openLead);
+  const openQuiz = useQuizStore((s) => s.openQuiz);
 
   return (
     <section className="relative overflow-hidden bg-forest">
@@ -75,7 +77,7 @@ export function Hero() {
           <div className="flex flex-col sm:flex-row gap-[14px]">
             <button
               type="button"
-              onClick={() => openLead(LEAD_SOURCES.heroPricingCta)}
+              onClick={() => openQuiz(LEAD_SOURCES.heroPricingCta)}
               className="bg-gold hover:bg-gold-dark text-ink font-bold text-[17px] px-[30px] py-[18.5px] rounded-[14px] shadow-gold-glow transition-all duration-200 hover:-translate-y-0.5 text-center cursor-pointer border-none"
             >
               {heroContent.ctaPrimary}

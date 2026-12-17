@@ -1,4 +1,5 @@
 import { calcRates, secondaryMultiplier, highEstimateFactor, pricingTiers } from '@/data/pricing';
+import { MIN_ORDER_RUB } from '@/data/priceNotes';
 
 // Same six buckets QuizInline/QuizModal's AREA_OPTIONS offer — the quiz
 // only ever hands back one of these strings, never a number, so pricing has
@@ -12,6 +13,11 @@ const AREA_MIDPOINTS: Record<string, number> = {
   '150 м² и выше': 160,
 };
 const DEFAULT_AREA_MIDPOINT = 50;
+
+// Rounded planning benchmark from the published 35.1 m² capital-renovation
+// estimate (about 32,031 ₽/m² for labour). This is not a maximum quote.
+const QUIZ_CAPITAL_HIGH_RATE = 32_500;
+const QUIZ_DESIGN_HIGH_RATE = 50_000;
 
 export const OFFER_DISCOUNT_RATE = 0.12;
 
@@ -38,19 +44,40 @@ const READY_DESIGN_DISCOUNT_PER_SQM = 1500;
 const HAS_READY_DESIGN = 'Да, уже есть';
 
 /**
- * Same от/до spread as the homepage Calculator (low = area × rate,
- * high = low × highEstimateFactor), just run once per work type instead of
- * the one the visitor picked — an offer page shows all three side by side.
+ * Start at the published work rates and use separate upper planning
+ * benchmarks for capital and designer work in the personal quiz offer.
  */
 export function computeOfferPricing(
   area: string,
   aptType: string,
-  hasDesign?: string
+  hasDesign?: string,
+  pricingVersion: 1 | 2 = 2,
 ): OfferPriceTier[] {
-  return buildTiers(AREA_MIDPOINTS[area] ?? DEFAULT_AREA_MIDPOINT, aptType, hasDesign);
+  const referenceArea = AREA_MIDPOINTS[area] ?? DEFAULT_AREA_MIDPOINT;
+  const tiers = buildTiers(referenceArea, aptType, hasDesign);
+  // Don't silently change the estimate on links sent before this rule.
+  if (pricingVersion === 1) return tiers;
+  const secondary = aptType.includes('Вторич') ? secondaryMultiplier : 1;
+  return tiers.map((tier) => {
+    const upperRate = tier.name === 'Капитальный'
+      ? QUIZ_CAPITAL_HIGH_RATE
+      : tier.name === 'Дизайнерский'
+        ? QUIZ_DESIGN_HIGH_RATE - (hasDesign === HAS_READY_DESIGN ? READY_DESIGN_DISCOUNT_PER_SQM : 0)
+        : undefined;
+    const high = upperRate === undefined
+      ? tier.high
+      : Math.max(tier.high, referenceArea * upperRate * secondary);
+    return {
+      ...tier,
+      low: Math.max(MIN_ORDER_RUB, tier.low),
+      high: Math.max(MIN_ORDER_RUB, high),
+      discountedLow: Math.max(MIN_ORDER_RUB, tier.discountedLow),
+      discountedHigh: Math.max(MIN_ORDER_RUB, high * (1 - OFFER_DISCOUNT_RATE)),
+    };
+  });
 }
 
-/** Same math as computeOfferPricing, for an exact area in m² instead of a quiz bucket. */
+/** Raw estimate for an exact area; callers handle the order minimum separately. */
 export function computeEstimatePricing(
   areaSqm: number,
   aptType: string,

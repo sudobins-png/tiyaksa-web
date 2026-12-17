@@ -6,7 +6,8 @@ import { Footer } from '@/components/sections/Footer';
 import { Stats } from '@/components/sections/Stats';
 import { OfferTrustBlock } from '@/components/offer/OfferTrustBlock';
 import { getOffer } from '@/lib/server/offers';
-import { computeOfferPricing, type OfferPriceTier } from '@/lib/utils/offerPricing';
+import { computeOfferPricing, OFFER_DISCOUNT_RATE, type OfferPriceTier } from '@/lib/utils/offerPricing';
+import { MIN_ORDER_RUB } from '@/data/priceNotes';
 import { buildOfferSummaryLine } from '@/lib/utils/offerSummary';
 import { formatMoney } from '@/lib/utils';
 import { getPromoDeadline, formatPromoDate } from '@/lib/utils/promoDeadline';
@@ -31,7 +32,8 @@ export default async function OfferPage({ params }: PageProps) {
   const offer = await getOffer(params.id);
   if (!offer) notFound();
 
-  const tiers = computeOfferPricing(offer.area, offer.aptType, offer.hasDesign);
+  const pricingVersion = offer.pricingVersion ?? 1;
+  const tiers = computeOfferPricing(offer.area, offer.aptType, offer.hasDesign, pricingVersion);
   const summary = buildOfferSummaryLine(offer);
   const deadline = getPromoDeadline();
   const deadlineLabel = formatPromoDate(deadline);
@@ -72,6 +74,8 @@ export default async function OfferPage({ params }: PageProps) {
           </div>
 
           <p className="m-0 mt-6 text-[12px] text-muted text-center max-w-[720px] mx-auto leading-relaxed">
+            В диапазоне указана ориентировочная стоимость работ без материалов. Верхняя граница не является предельной ценой.{' '}
+            {pricingVersion === 2 && <>Минимальная стоимость заказа после скидки — {formatMoney(MIN_ORDER_RUB)}.{' '}</>}
             Результат расчёта является предварительным и не является публичной офертой (ст. 437 ГК РФ).
             Итоговая стоимость ремонта определяется после выезда специалиста на замер и составления сметы
             с учётом фактического объёма и сложности работ.
@@ -87,6 +91,7 @@ export default async function OfferPage({ params }: PageProps) {
 }
 
 function PriceCard({ tier, deadlineLabel }: { tier: OfferPriceTier; deadlineLabel: string }) {
+  const discountLimited = tier.discountedLow > tier.low * (1 - OFFER_DISCOUNT_RATE);
   return (
     <div className="bg-white rounded-2xl shadow-card p-7 flex flex-col">
       <h2 className="m-0 mb-1 font-bold text-[20px] text-ink">{tier.name}</h2>
@@ -98,7 +103,7 @@ function PriceCard({ tier, deadlineLabel }: { tier: OfferPriceTier; deadlineLabe
       </p>
       <div className="flex items-baseline gap-2 mb-3 flex-wrap">
         <span className="inline-flex items-center bg-gold text-ink text-[12px] font-bold px-2 py-0.5 rounded-md shrink-0">
-          −12%
+          {discountLimited ? 'До 12%' : '−12%'}
         </span>
         <p className="m-0 font-extrabold text-[21px] text-sage whitespace-nowrap">
           от {formatMoney(tier.discountedLow)} до {formatMoney(tier.discountedHigh)}

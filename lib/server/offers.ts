@@ -16,6 +16,7 @@ export interface OfferData {
   id: string;
   createdAt: string;
   promoCode: string;
+  pricingVersion?: 2;
   aptType: string;
   rooms?: string;
   area: string;
@@ -43,12 +44,13 @@ function generatePromoCode(): string {
 }
 
 export async function createOffer(
-  data: Omit<OfferData, 'id' | 'createdAt' | 'promoCode'>
+  data: Omit<OfferData, 'id' | 'createdAt' | 'promoCode' | 'pricingVersion'>
 ): Promise<OfferData> {
   const offer: OfferData = {
     id: generateId(),
     createdAt: new Date().toISOString(),
     promoCode: generatePromoCode(),
+    pricingVersion: 2,
     ...data,
   };
   await mkdir(OFFERS_DIR, { recursive: true });

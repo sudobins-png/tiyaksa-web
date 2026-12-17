@@ -67,6 +67,9 @@ export default async function OfferPage({ params }: PageProps) {
             so the arrow sits exactly centred between the two; adding padding
             here too would just skew it toward the bottom again. */}
         <div className="max-w-content mx-auto px-6">
+          <p className="m-0 mb-5 text-center text-sm text-subtle">
+            Ориентировочная стоимость работ. Материалы не включены. Точную смету составим после замера.
+          </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {tiers.map((tier) => (
               <PriceCard key={tier.name} tier={tier} deadlineLabel={deadlineLabel} />
@@ -74,11 +77,9 @@ export default async function OfferPage({ params }: PageProps) {
           </div>
 
           <p className="m-0 mt-6 text-[12px] text-muted text-center max-w-[720px] mx-auto leading-relaxed">
-            В диапазоне указана ориентировочная стоимость работ без материалов. Верхняя граница не является предельной ценой.{' '}
+            Верхняя граница диапазона не является предельной ценой.{' '}
             {pricingVersion === 2 && <>Минимальная стоимость заказа после скидки — {formatMoney(MIN_ORDER_RUB)}.{' '}</>}
-            Результат расчёта является предварительным и не является публичной офертой (ст. 437 ГК РФ).
-            Итоговая стоимость ремонта определяется после выезда специалиста на замер и составления сметы
-            с учётом фактического объёма и сложности работ.
+            Расчет не является публичной офертой (ст. 437 ГК РФ).
           </p>
         </div>
       </main>

@@ -59,11 +59,11 @@ export function OfferTrustBlock({ promoCode, deadlineTimestamp }: OfferTrustBloc
       <div className="max-w-[680px] mx-auto px-6 pb-14 md:pb-[88px] text-center">
         <p className="m-0 mb-4 flex justify-center">
           <span className="inline-block bg-sage text-white font-bold text-[14px] sm:text-[15px] uppercase tracking-[.05em] px-5 py-2 rounded-full">
-            Успейте закрепить скидку −12%
+            Скидка на работы до 12%
           </span>
         </p>
         <h2 className="m-0 mb-7 font-extrabold text-ink tracking-tight" style={{ fontSize: 'clamp(24px,4vw,32px)' }}>
-          Скидка на прайс действует ограниченное время
+          Срок действия промокода
         </h2>
 
         <div className="relative flex items-center justify-center gap-3 sm:gap-4 mb-8" aria-live="polite">
@@ -88,8 +88,8 @@ export function OfferTrustBlock({ promoCode, deadlineTimestamp }: OfferTrustBloc
         </div>
 
         <p className="m-0 mb-7 text-[16px] md:text-[18px] leading-relaxed text-subtle">
-          Чтобы закрепить скидку −12% прайс и зафиксировать окончательную цену, оставьте заявку на замер —
-          позвоните, напишите в Telegram или MAX управляющему, который отправил вам этот расчёт.
+          Назовите промокод при записи на бесплатный замер. Позвоните или напишите в Telegram или MAX
+          менеджеру, который отправил вам этот расчет.
         </p>
 
         <div className="inline-flex items-center gap-3 flex-wrap justify-center bg-white border border-[#eef1ee] shadow-card rounded-2xl px-5 py-4">

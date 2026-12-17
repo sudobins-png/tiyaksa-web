@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { OG_IMAGES, pageMetadata } from '@/lib/seo/metadata';
 import { CommercialPage } from '@/components/sections/CommercialPage';
+import { InlineLeadButton } from '@/components/ui/InlineLeadButton';
 import { LEAD_SOURCES } from '@/lib/config/leadSources';
 import { portfolioItems } from '@/data/content';
 
@@ -63,7 +64,7 @@ export default function Page() {
         Демонтаж конструктивных и декоративных элементов, выравнивание стен, ремонт или стяжка полов, полная замена или монтаж электрики, замена или монтаж сантехники, чистовая отделка.
       </p>
       <p>
-        От 45 дней, от 18 500 ₽/м². Точная стоимость — после <a href="/">бесплатного замера</a>. Капитальный ремонт — самый частый запрос на <a href="/">ремонт квартир в СПб</a>, который мы получаем: он закрывает и вторичку с изношенными коммуникациями, и новостройку без отделки.
+        От 45 дней, от 18 500 ₽/м². Точная стоимость — после <InlineLeadButton source={LEAD_SOURCES.landingCapital}>бесплатного замера</InlineLeadButton>. Капитальный ремонт — самый частый запрос на <a href="/">ремонт квартир в СПб</a>, который мы получаем: он закрывает и вторичку с изношенными коммуникациями, и новостройку без отделки.
       </p>
     </CommercialPage>
   );

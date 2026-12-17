@@ -12,6 +12,7 @@ import { PriceTable } from '@/components/sections/PriceTable';
 import { Calculator } from '@/components/sections/Calculator';
 import { FAQ } from '@/components/sections/FAQ';
 import { RelatedLinks } from '@/components/sections/RelatedLinks';
+import { InlineLeadButton } from '@/components/ui/InlineLeadButton';
 import { ServiceJsonLd } from '@/components/seo/ServiceJsonLd';
 import { FaqJsonLd } from '@/components/seo/FaqJsonLd';
 import { Breadcrumbs } from '@/components/seo/Breadcrumbs';
@@ -19,6 +20,27 @@ import { LEAD_SOURCES } from '@/lib/config/leadSources';
 import { pricingTiers } from '@/data/pricing';
 import { portfolioItems } from '@/data/content';
 import { PRICE_FAQ_ITEMS, PRICE_NOTES } from '@/data/priceNotes';
+
+const ESTIMATE_EXAMPLE = [
+  {
+    title: 'Работы',
+    items: [
+      ['Оштукатуривание стен по маякам', '132,35 м²', '990 ₽', '131 027 ₽'],
+      ['Укладка ламината', '16,60 м²', '660 ₽', '10 956 ₽'],
+      ['Прокладка кабеля', '180 пог. м', '231 ₽', '41 580 ₽'],
+      ['Разводка холодной воды', '5 точек', '5 940 ₽', '29 700 ₽'],
+    ],
+  },
+  {
+    title: 'Черновые материалы',
+    items: [
+      ['Гипсовая штукатурка, 30 кг', '66 меш.', '585 ₽', '38 610 ₽'],
+      ['Грунтовка глубокого проникновения, 10 л', '9 канистр', '1 258 ₽', '11 322 ₽'],
+      ['Гидроизоляция, 15 кг', '1 ведро', '7 343 ₽', '7 343 ₽'],
+      ['Кабель для розеток', '109 м', '160 ₽', '17 440 ₽'],
+    ],
+  },
+] as const;
 
 export const metadata: Metadata = pageMetadata({
   title: 'Прайс-лист на ремонт квартир — ТиЯКСа.Ремонт',
@@ -62,6 +84,7 @@ export default function PricePage() {
             <p>
               Стоимость зависит от трёх вещей: площади квартиры, вида ремонта (косметический, капитальный или дизайнерский) и состояния объекта — новостройка с предчистовой отделкой обходится дешевле вторички, где сначала нужно демонтировать старую отделку. Все объёмы и материалы фиксируются в смете до начала работ — цена в договоре не меняется, доплата возможна только по отдельно подписанному соглашению.
             </p>
+            <p><a href="#estimate-example">Посмотреть пример сметы</a></p>
           </div>
         </div>
 
@@ -110,9 +133,56 @@ export default function PricePage() {
                 </tbody>
               </table>
             </div>
+            <h3>Что входит в цену ремонта за м²</h3>
             <p>
-              Указанные цены — для стен высотой до 2,7 м, без учёта расходных материалов. Минимальная стоимость заказа — 300 000 ₽. Точная сумма — после бесплатного замера.
+              В таблице указана ориентировочная стоимость работ без материалов. Расценки рассчитаны для стен высотой до 2,7 м. Минимальная стоимость заказа составляет 300 000 ₽.
             </p>
+            <p>
+              Материалы считаем отдельно. Точный список работ, их объемы и стоимость указываем в смете после бесплатного замера.
+            </p>
+            <section aria-labelledby="estimate-example" className="article-content">
+              <h3 id="estimate-example" className="scroll-mt-24 lg:scroll-mt-28">Фрагмент сметы на капитальный ремонт квартиры 35,1 м²</h3>
+              <p>
+                Недавно составили смету на капитальный ремонт для клиента. Ниже несколько строк из сметы: какие работы и материалы учли, в каком объеме и по какой цене.
+              </p>
+              <p>
+                От 18 500 ₽/м² в таблице выше — стартовая цена работ по капремонту. В этой смете работы вышли примерно в 32 000 ₽/м²: учли демонтаж, отделку стен и полов, электромонтаж и сантехнические работы. Черновые материалы посчитали отдельно.
+              </p>
+              {ESTIMATE_EXAMPLE.map(({ title, items }) => (
+                <div key={title}>
+                  <h4 className="m-0 mb-2 font-semibold text-ink">{title}</h4>
+                  <table aria-label={title} className="w-full border-collapse text-[13px] leading-snug sm:text-[15px]">
+                    <thead>
+                      <tr className="border-b border-[#e4e9e4] text-muted">
+                        <th scope="col" className="py-2 pr-2 text-left">Позиция</th>
+                        <th scope="col" className="px-1 py-2 text-right">Объем</th>
+                        <th scope="col" className="px-1 py-2 text-right">За ед.</th>
+                        <th scope="col" className="py-2 pl-1 text-right">Сумма</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map(([name, volume, unitPrice, amount]) => (
+                        <tr key={name} className="border-b border-[#eef1ee] text-ink">
+                          <th scope="row" className="py-2.5 pr-2 text-left font-medium">{name}</th>
+                          <td className="px-1 py-2.5 text-right whitespace-nowrap">{volume}</td>
+                          <td className="px-1 py-2.5 text-right whitespace-nowrap">{unitPrice}</td>
+                          <td className="py-2.5 pl-1 text-right whitespace-nowrap">{amount}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
+              <p>
+                Расчет черновых материалов предварительный. Если по ходу ремонта материалов понадобится больше или часть не потребуется, уточняем их количество и стоимость в смете по мере закупки.
+              </p>
+              <p>
+                <strong>Итого по предварительному расчету: 1 297 259 ₽.</strong> Из них 1 124 295 ₽ за работы и 172 964 ₽ за черновые материалы. Чистовые материалы не включены. Смету составили для конкретной квартиры и включили только те работы, которые запросил заказчик.
+              </p>
+              <p>
+                <InlineLeadButton source={LEAD_SOURCES.priceEstimate} variant="primary">Получить смету</InlineLeadButton>
+              </p>
+            </section>
           </div>
         </div>
       </div>

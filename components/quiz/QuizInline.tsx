@@ -22,7 +22,9 @@ const OBJECT_TYPE_OPTIONS = [
   { label: 'Офис / коммерция', photo: '/quiz/ofis.jpg'              },
   { label: 'Комната / студия', photo: '/quiz/komnata.jpg'           },
   { label: 'Кухня',            photo: '/quiz/kukhnya.jpg'           },
-];
+] as const;
+
+export type QuizObjectType = (typeof OBJECT_TYPE_OPTIONS)[number]['label'];
 
 const ROOMS_OPTIONS = ['1 комната', '2 комнаты', '3 комнаты', 'Более 3-х комнат'];
 
@@ -80,16 +82,20 @@ interface QuizInlineProps {
   /** Card header — customised per landing page (e.g. "Рассчитать ремонт ванной"). */
   heading?: string;
   source?: LeadSource;
+  /** A service landing can fix the object type and omit that question. */
+  fixedObjectType?: QuizObjectType;
 }
 
 export function QuizInline({
   heading = 'Рассчитайте стоимость ремонта',
   source = LEAD_SOURCES.quizPage,
+  fixedObjectType,
 }: QuizInlineProps = {}) {
   const router = useRouter();
-  const [step,          setStep]          = useState(0);
+  const firstStep = fixedObjectType ? (NO_ROOMS_TYPES.has(fixedObjectType) ? 2 : 1) : 0;
+  const [step,          setStep]          = useState(firstStep);
   const [dir,           setDir]           = useState(1);
-  const [aptType,       setAptType]       = useState('');
+  const [aptType,       setAptType]       = useState<string>(fixedObjectType ?? '');
   const [rooms,         setRooms]         = useState('');
   const [area,          setArea]          = useState('');
   const [interiorStyle, setInteriorStyle] = useState('');
@@ -131,7 +137,7 @@ export function QuizInline({
   });
 
   const next = () => { setDir(1);  setStep((s) => s + 1); };
-  const back = () => { setDir(-1); setStep((s) => s - 1); };
+  const back = () => { setDir(-1); setStep((s) => Math.max(firstStep, s - 1)); };
 
   const onContactChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const formatted = nextContactValue(contactRaw, e.target.value, messenger!);
@@ -182,11 +188,9 @@ export function QuizInline({
   };
 
   const needsRooms = !NO_ROOMS_TYPES.has(aptType);
-  const totalSteps = needsRooms ? TOTAL_STEPS : TOTAL_STEPS - 1;
-  // Steps 2–5 keep their raw index in both flows (only step 1 is ever
-  // skipped), so the no-rooms flow's displayed step number is just the raw
-  // index once past step 0 — only step 0 itself still needs +1.
-  const displayStep = (!needsRooms && step > 0) ? step : step + 1;
+  const skippedObjectStep = fixedObjectType ? 1 : 0;
+  const totalSteps = TOTAL_STEPS - skippedObjectStep - (needsRooms ? 0 : 1);
+  const displayStep = step + 1 - skippedObjectStep - (!needsRooms && step >= 2 ? 1 : 0);
 
   const isAnswerStep = step < TOTAL_STEPS;
   const progress = (calculating || !isAnswerStep) ? 100 : Math.round((displayStep / totalSteps) * 100);
@@ -228,7 +232,7 @@ export function QuizInline({
         <div className="px-6 sm:px-8 pb-8 pt-6">
           <AnimatePresence mode="wait" custom={dir}>
 
-            {step === 0 && (
+            {step === 0 && !fixedObjectType && (
               <StepWrap key="s0" dir={dir}>
                 <StepTitle>Где планируете ремонт?</StepTitle>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -253,7 +257,7 @@ export function QuizInline({
                     <RadioRow key={opt} label={opt} onClick={() => { setRooms(opt); next(); }} />
                   ))}
                 </div>
-                <BackBtn onClick={back} />
+                {step > firstStep && <BackBtn onClick={back} />}
               </StepWrap>
             )}
 
@@ -265,7 +269,7 @@ export function QuizInline({
                     <RadioRow key={opt} label={opt} onClick={() => { setArea(opt); next(); }} />
                   ))}
                 </div>
-                <BackBtn onClick={() => { setDir(-1); setStep(needsRooms ? 1 : 0); }} />
+                {step > firstStep && <BackBtn onClick={() => { setDir(-1); setStep(needsRooms ? 1 : 0); }} />}
               </StepWrap>
             )}
 

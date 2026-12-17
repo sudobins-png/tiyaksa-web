@@ -9,6 +9,7 @@ import { EstimateAudit } from '@/components/sections/EstimateAudit';
 import { Contacts } from '@/components/sections/Contacts';
 import { SegmentCase, type SegmentCaseItem } from '@/components/sections/SegmentCase';
 import { QuizSection } from '@/components/sections/QuizSection';
+import type { QuizObjectType } from '@/components/quiz/QuizInline';
 import { FAQ } from '@/components/sections/FAQ';
 import { ServiceJsonLd } from '@/components/seo/ServiceJsonLd';
 import { FaqJsonLd } from '@/components/seo/FaqJsonLd';
@@ -44,6 +45,7 @@ interface CommercialPageProps {
   showWhyUs?: boolean;
   calculatorHeading: string;
   calculatorSource: LeadSource;
+  fixedQuizObjectType?: QuizObjectType;
   faqItems: readonly FaqItem[];
   /** Starting price per m² stated on the page, for Service.offers. */
   priceFrom?: number;
@@ -68,6 +70,7 @@ export function CommercialPage({
   showWhyUs = true,
   calculatorHeading,
   calculatorSource,
+  fixedQuizObjectType,
   faqItems,
   priceFrom,
 }: CommercialPageProps) {
@@ -131,7 +134,7 @@ export function CommercialPage({
 
       {showWhyUs ? <WhyUs /> : null}
 
-      <QuizSection heading={calculatorHeading} source={calculatorSource} />
+      <QuizSection heading={calculatorHeading} source={calculatorSource} fixedObjectType={fixedQuizObjectType} />
 
       <Manager />
       <Reviews />

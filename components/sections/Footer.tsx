@@ -113,7 +113,7 @@ export function Footer() {
         <div className="border-t border-white/[0.14] pt-6 text-[13px] text-white/50 flex flex-col gap-1">
           <p className="m-0">{siteConfig.copyright}</p>
           <p className="m-0">{siteConfig.copyrightNote}</p>
-          <p className="m-0 text-[11px] text-white/30 mt-1">ИП СУНАЙКИН Л.А. ИНН: 910812406492 · ОГРНИП: 326910000041032 · улица Строителей, д. 14, Республика Крым, р-н Кировский, село Владиславовка</p>
+          <p className="m-0 text-[11px] text-white/30 mt-1">ИП СУНАЙКИН Л.А. ИНН: 910812406492 · ОГРНИП: 326910000041032</p>
           <Link href="/privacy" className="text-white/70 hover:text-white underline w-fit mt-2">
             {siteConfig.privacyText}
           </Link>

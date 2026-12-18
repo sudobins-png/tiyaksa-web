@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { cn, formatMoney } from '@/lib/utils';
 import { LeadModal } from '@/components/ui/LeadModal';
 import { SectionHeading } from '@/components/ui/SectionHeading';
+import { computeCurrentEstimateUpperBound } from '@/lib/utils/offerPricing';
 import { LEAD_SOURCES, type LeadSource } from '@/lib/config/leadSources';
 import {
   calcRates,
@@ -25,7 +26,7 @@ export function Calculator({
   const clampedArea = Math.max(20, Math.min(200, area));
   const mult        = aptType === 'Вторичка' ? secondaryMultiplier : 1;
   const low         = clampedArea * (calcRates[workType] ?? calcRates['Капитальный']) * mult;
-  const high        = low * highEstimateFactor;
+  const high        = computeCurrentEstimateUpperBound(workType, clampedArea, mult, low * highEstimateFactor);
 
   return (
     <section id="calc" className="bg-site">

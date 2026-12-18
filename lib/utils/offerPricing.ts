@@ -59,14 +59,7 @@ export function computeOfferPricing(
   if (pricingVersion === 1) return tiers;
   const secondary = aptType.includes('Вторич') ? secondaryMultiplier : 1;
   return tiers.map((tier) => {
-    const upperRate = tier.name === 'Капитальный'
-      ? QUIZ_CAPITAL_HIGH_RATE
-      : tier.name === 'Дизайнерский'
-        ? QUIZ_DESIGN_HIGH_RATE - (hasDesign === HAS_READY_DESIGN ? READY_DESIGN_DISCOUNT_PER_SQM : 0)
-        : undefined;
-    const high = upperRate === undefined
-      ? tier.high
-      : Math.max(tier.high, referenceArea * upperRate * secondary);
+    const high = computeCurrentEstimateUpperBound(tier.name, referenceArea, secondary, tier.high, hasDesign);
     return {
       ...tier,
       low: Math.max(MIN_ORDER_RUB, tier.low),
@@ -75,6 +68,22 @@ export function computeOfferPricing(
       discountedHigh: Math.max(MIN_ORDER_RUB, high * (1 - OFFER_DISCOUNT_RATE)),
     };
   });
+}
+
+/** Shared upper planning bound for the public calculator and new quiz offers. */
+export function computeCurrentEstimateUpperBound(
+  workType: string,
+  areaSqm: number,
+  multiplier: number,
+  legacyHigh: number,
+  hasDesign?: string,
+): number {
+  const upperRate = workType === 'Капитальный'
+    ? QUIZ_CAPITAL_HIGH_RATE
+    : workType === 'Дизайнерский'
+      ? QUIZ_DESIGN_HIGH_RATE - (hasDesign === HAS_READY_DESIGN ? READY_DESIGN_DISCOUNT_PER_SQM : 0)
+      : undefined;
+  return upperRate === undefined ? legacyHigh : Math.max(legacyHigh, areaSqm * upperRate * multiplier);
 }
 
 /** Raw estimate for an exact area; callers handle the order minimum separately. */

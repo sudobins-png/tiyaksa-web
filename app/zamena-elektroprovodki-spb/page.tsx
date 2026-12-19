@@ -1,10 +1,11 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { CommercialPage } from '@/components/sections/CommercialPage';
 import { InfoCards } from '@/components/sections/InfoCards';
 import { WorkPricesTable } from '@/components/sections/WorkPricesTable';
 import { LEAD_SOURCES } from '@/lib/config/leadSources';
-import { minOrder, termOf } from '@/lib/utils/apartmentPricing';
+import { termOf } from '@/lib/utils/apartmentPricing';
 
 const PATH = '/zamena-elektroprovodki-spb';
 
@@ -58,7 +59,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Можно ли заказать только электрику, без остального ремонта?',
-    a: `Да, если объём работ — от минимального заказа ${minOrder()}. Чаще всего замену проводки делаем в составе капитального ремонта: тогда стены вскрываются один раз.`,
+    a: 'Да, электромонтаж можно заказать отдельно или в составе капитального ремонта. Стоимость зависит от объема работ, точную сумму укажем в смете после замера.',
   },
   {
     q: 'Сколько времени занимает замена проводки?',
@@ -94,6 +95,42 @@ export default function Page() {
             subtitle="Выборка из прайс-листа — полный список по ссылке под таблицей"
             items={ELECTRIC_WORKS}
           />
+          <section aria-labelledby="electrical-estimate" className="bg-white py-12 md:py-16">
+            <div className="max-w-content mx-auto px-6">
+              <h2 id="electrical-estimate" className="m-0 mb-4 text-2xl md:text-3xl font-extrabold text-ink">
+                Пример сметы на электромонтаж в квартире 35,1 м²
+              </h2>
+              <p className="mb-3 text-subtle">
+                Это расчет на электрику в составе капитального ремонта. На черновом этапе в смету вошли
+                60 м штроб, 180 м прокладки кабеля, 26 гнезд под подрозетники и монтаж 8 автоматов.
+                На чистовом этапе посчитали, в частности, монтаж 18 обычных розеток, 5 выключателей
+                и 8 точечных светильников.
+              </p>
+              <p className="mb-3 text-subtle">
+                Черновые работы: <strong>182 721 ₽</strong>. Чистовые работы: <strong>26 895 ₽</strong>.
+                Всего за работы: <strong>209 616 ₽</strong>. Кабель, автоматы и другие материалы
+                в эту сумму не входят.
+              </p>
+              <p className="mb-5 text-subtle">Это часть сметы конкретной квартиры.</p>
+              <figure className="m-0">
+                <a href="/estimates/electrical-estimate-35m2.png" className="block rounded-xl border border-slate-200 overflow-hidden"
+                  aria-label="Открыть фрагмент сметы на электромонтаж в полном размере"
+                >
+                  <Image
+                    src="/estimates/electrical-estimate-35m2.png"
+                    alt="Фрагмент сметы с объемами и стоимостью черновых и чистовых электромонтажных работ"
+                    width={1716}
+                    height={550}
+                    sizes="(max-width: 768px) 100vw, 1100px"
+                    className="block w-full h-auto"
+                  />
+                </a>
+                <figcaption className="mt-2 text-sm text-muted">
+                  Фрагмент сметы. Нажмите на изображение, чтобы открыть его в полном размере.
+                </figcaption>
+              </figure>
+            </div>
+          </section>
           <InfoCards
             heading="Как мы делаем электрику"
             subtitle="Проводку закрывают штукатуркой на годы — поэтому всё решаем до черновой отделки"

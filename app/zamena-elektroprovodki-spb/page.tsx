@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import { ElectricalEstimatePreview } from './ElectricalEstimatePreview';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { CommercialPage } from '@/components/sections/CommercialPage';
 import { InfoCards } from '@/components/sections/InfoCards';
@@ -112,23 +112,7 @@ export default function Page() {
                 в эту сумму не входят.
               </p>
               <p className="mb-5 text-subtle">Это часть сметы конкретной квартиры.</p>
-              <figure className="m-0">
-                <a href="/estimates/electrical-estimate-35m2.png" className="block rounded-xl border border-slate-200 overflow-hidden"
-                  aria-label="Открыть фрагмент сметы на электромонтаж в полном размере"
-                >
-                  <Image
-                    src="/estimates/electrical-estimate-35m2.png"
-                    alt="Фрагмент сметы с объемами и стоимостью черновых и чистовых электромонтажных работ"
-                    width={1716}
-                    height={550}
-                    sizes="(max-width: 768px) 100vw, 1100px"
-                    className="block w-full h-auto"
-                  />
-                </a>
-                <figcaption className="mt-2 text-sm text-muted">
-                  Фрагмент сметы. Нажмите на изображение, чтобы открыть его в полном размере.
-                </figcaption>
-              </figure>
+              <ElectricalEstimatePreview />
             </div>
           </section>
           <InfoCards

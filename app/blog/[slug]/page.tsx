@@ -31,6 +31,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   });
   return {
     ...base,
+    // Permit large previews of editorial cover images in search and Discover.
+    robots: { 'max-image-preview': 'large' },
     openGraph: {
       ...base.openGraph,
       type: 'article',

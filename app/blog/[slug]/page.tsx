@@ -6,6 +6,7 @@ import { Footer } from '@/components/sections/Footer';
 import { JsonLd } from '@/components/seo/JsonLd';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { Breadcrumbs } from '@/components/seo/Breadcrumbs';
+import { enrichArticleLinks } from '@/lib/seo/blogInternalLinks';
 import { BLOG_AUTHOR, decodeHtmlEntities, fetchPostBySlug, getArticleJsonLd, getFeaturedImage, getMetaDescription, sanitizePostHtml, sanitizeTitleHtml, stripHtml, stripHtmlArtifact, toIsoUtc } from '@/lib/server/wordpress';
 
 interface PageProps {
@@ -82,7 +83,7 @@ export default async function BlogPostPage({ params }: PageProps) {
             {BLOG_AUTHOR} · <time dateTime={published}>{formatPostDate(published)}</time>
           </p>
 
-          <div className="article-content" dangerouslySetInnerHTML={{ __html: sanitizePostHtml(stripHtmlArtifact(post.content.rendered)) }} />
+          <div className="article-content" dangerouslySetInnerHTML={{ __html: sanitizePostHtml(enrichArticleLinks(post.slug, stripHtmlArtifact(post.content.rendered))) }} />
         </article>
       </main>
       <Footer />

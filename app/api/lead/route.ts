@@ -2,18 +2,19 @@ import { NextRequest, NextResponse } from 'next/server';
 import { leadSourceLabel } from '@/lib/config/leadSources';
 import { cleanText, cleanLine } from '@/lib/utils/sanitize';
 import { UTM_KEYS } from '@/lib/utils/utm';
-import { telegramFetch } from '@/lib/server/telegram';
-import { appendLeadLog } from '@/lib/server/leadLog';
+import { receiveApplication } from '@/lib/server/inbox';
 import { readFormConsent } from '@/lib/server/formConsent';
 import { createOffer } from '@/lib/server/offers';
 import { buildOfferSummaryLine } from '@/lib/utils/offerSummary';
 
-export const runtime = 'nodejs'; // appendLeadLog/createOffer need node:fs
+export const runtime = 'nodejs';
 
 const BASE_URL = 'https://tiyaksa.ru';
 
 export async function POST(req: NextRequest) {
-  const body = await req.json().catch(() => ({}));
+  if (Number(req.headers.get('content-length')) > 64000) return NextResponse.json({ error: 'too large' }, { status: 413 });
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') return NextResponse.json({ error: 'invalid' }, { status: 400 });
   const raw = body as Record<string, unknown>;
 
   const website = cleanLine(raw.website, 200);
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
   // Honeypot. Every form ships a hidden `website` field that only a bot fills in.
   // Answer 200 so the bot cannot tell it was filtered, but send nothing.
   if (website) {
-    console.warn('[lead] honeypot triggered, dropping submission from', raw.source ?? 'unknown');
+    console.warn('[lead] honeypot triggered');
     return NextResponse.json({ ok: true });
   }
 
@@ -47,19 +48,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'empty submission' }, { status: 400 });
   }
 
-  // These arrive as top-level fields from the quiz and the CTA form; they used to
-  // be destructured away here, so the answers never reached Telegram.
   const params = [
     aptType  && `Объект: ${aptType}`,
     workType && `Тип работ: ${workType}`,
     area     && `Площадь: ${area}`,
   ].filter(Boolean).join(' · ');
 
-  // Whatever utm_* the visitor's landing URL carried, captured client-side on
-  // first load and replayed here — see lib/utils/utm.ts. It's a URL query
-  // string, i.e. fully attacker-controlled, so cleanLine (not cleanText):
-  // a newline inside a UTM value must not be able to forge an extra line
-  // — e.g. its own fake "Источник:" — in the Telegram message below.
   const utm = UTM_KEYS
     .map((key) => {
       const value = cleanLine(raw[key], 150);
@@ -68,62 +62,7 @@ export async function POST(req: NextRequest) {
     .filter(Boolean)
     .join(' · ');
 
-  const text = [
-    '📋 Новая заявка — ТиЯКСа.Ремонт',
-    '',
-    `Имя: ${name || '—'}`,
-    `Контакт: ${phone || '—'}`,
-    params  ? `Параметры: ${params}`    : null,
-    message ? `Комментарий: ${message}` : null,
-    utm     ? `UTM-метки: ${utm}`       : null,
-    '',
-    `Источник: ${leadSourceLabel(source)}`,
-  ].filter(Boolean).join('\n');
-
-  const logBase = {
-    route: 'lead' as const,
-    source: leadSourceLabel(source),
-    name, phone, message, params, utm,
-    consent: readFormConsent(raw.personalDataConsentVersion),
-  };
-
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-
-  if (!token || !chatId) {
-    await appendLeadLog({ ...logBase, delivered: false, error: 'TELEGRAM_BOT_TOKEN/CHAT_ID not configured' });
-    return NextResponse.json({ error: 'not configured' }, { status: 500 });
-  }
-
-  try {
-    const tgRes = await telegramFetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text }),
-    });
-
-    const tgBody = await tgRes.text();
-    if (!tgRes.ok) {
-      console.error('[lead] Telegram error:', tgRes.status, tgBody);
-      await appendLeadLog({ ...logBase, delivered: false, error: `telegram ${tgRes.status}: ${tgBody.slice(0, 300)}` });
-      return NextResponse.json({ error: 'telegram error', detail: tgBody }, { status: 500 });
-    }
-  } catch (err) {
-    console.error('[lead] fetch error:', err);
-    await appendLeadLog({ ...logBase, delivered: false, error: err instanceof Error ? err.message : String(err) });
-    return NextResponse.json({ error: 'fetch failed' }, { status: 500 });
-  }
-
-  await appendLeadLog({ ...logBase, delivered: true });
-
-  // A personal /offer/ page only makes sense for a real quiz completion.
-  // fromQuiz is the actual gate — QuizInline/QuizModal are the only forms
-  // that send it; FinalCTA's own inline calculator sends aptType+area too
-  // (different shape: a raw slider number, not one of the quiz's six area
-  // buckets) but never this flag, so it can't accidentally trigger this.
-  // aptType/area are re-checked as a sanity backstop. Best-effort and after
-  // the main notification has already gone out: a failure here must never
-  // turn an otherwise-successful lead submission into an error response.
+  let offerText: string | undefined;
   if (raw.fromQuiz === true && aptType && area) {
     try {
       const offer = await createOffer({
@@ -136,7 +75,7 @@ export async function POST(req: NextRequest) {
       });
 
       const summary = buildOfferSummaryLine({ aptType, rooms, area, interiorStyle, hasDesign });
-      const offerText = [
+      offerText = [
         'Здравствуйте! Это Лев из ТиЯКСа.Ремонт.',
         '',
         `Подготовил предварительный расчет по вашим параметрам: ${summary}.`,
@@ -146,19 +85,14 @@ export async function POST(req: NextRequest) {
         '',
         'Если хотите получить смету по вашей квартире, ответьте на это сообщение, договоримся о бесплатном замере.',
       ].join('\n');
-
-      const offerRes = await telegramFetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: chatId, text: offerText }),
-      });
-      if (!offerRes.ok) {
-        console.error('[lead] offer message Telegram error:', offerRes.status, await offerRes.text());
-      }
-    } catch (err) {
-      console.error('[lead] offer creation failed:', err);
+    } catch {
+      console.error('[lead] offer generation failed');
     }
   }
 
-  return NextResponse.json({ ok: true });
+  return receiveApplication({
+    route: 'lead', name, phone, message, utm, offerText,
+    params: [params, rooms, interiorStyle, colorTone, hasDesign].filter(Boolean).join(' · '),
+    source: leadSourceLabel(source), consent: readFormConsent(raw.personalDataConsentVersion),
+  });
 }

@@ -39,21 +39,20 @@ function PhoneIcon() {
 export function HandoffCard({ draft, history, prefs, sent, onSent }: HandoffCardProps) {
   const [contact, setContact] = useState('');
   const [honeypot, setHoneypot] = useState('');
+  const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
 
   // Never put questions, summaries or contact details in an external URL.
   const telegramUrl = `https://t.me/${MANAGER_TELEGRAM}`;
 
-  // Runs from the link's own onClick, so the browser still follows the link
-  // (opening Telegram or the dialer) — this only delivers the briefing.
   const deliver = () => {
-    if (sent) return;
-    onSent();
+    if (busy || sent || !contact.trim()) return;
+    setBusy(true);
+    setFailed(false);
     void fetch('/api/handoff', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      keepalive: true,
       body: JSON.stringify({
         messages: history.slice(-40),
         preferences: prefs,
@@ -67,21 +66,21 @@ export function HandoffCard({ draft, history, prefs, sent, onSent }: HandoffCard
       }),
     })
       .then((res) => {
-        if (!res.ok) setFailed(true);
+        if (res.ok) onSent();
+        else setFailed(true);
       })
-      .catch(() => setFailed(true));
+      .catch(() => setFailed(true))
+      .finally(() => setBusy(false));
   };
 
   if (sent) {
     return (
       <div className="assistant-in mt-2 rounded-2xl border border-[#dbe9db] bg-[#eef6ee] px-4 py-4">
         <p className="m-0 text-[15px] font-bold text-forest">
-          {failed ? 'Откройте Telegram' : 'История сохранена — продолжим напрямую'}
+          Чат передан управляющему
         </p>
         <p className="m-0 mt-1 text-[14px] leading-snug text-subtle">
-          {failed
-            ? 'Передать переписку не удалось. Напишите управляющему в Telegram или позвоните.'
-            : 'Если Telegram не открылся, нажмите на ссылку ниже или позвоните.'}
+          Вы также можете написать или позвонить напрямую.
         </p>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] font-bold">
           <a href={telegramUrl} target="_blank" rel="noopener noreferrer" className="ym-disable-tracklink text-forest underline">
@@ -107,36 +106,53 @@ export function HandoffCard({ draft, history, prefs, sent, onSent }: HandoffCard
             <p className="m-0 text-[13px] leading-tight text-muted">{managerInfo.title}</p>
           </div>
         </div>
-        <p className="m-0 mt-3 text-[14px] leading-snug text-subtle">
-          При нажатии любой кнопки ниже отправим переписку и ваш контакт, если вы его укажете, в закрытый канал сотрудников в Telegram.
-        </p>
+        {history.some(m => m.role === 'user') && (
+          <>
+            <p className="m-0 mt-3 text-[14px] leading-snug text-subtle">Чтобы управляющий мог ответить, укажите контакт. Передадим его вместе с параметрами ремонта и последними сообщениями (до 40).</p>
+            <input
+              type="text"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+              autoComplete="off"
+              tabIndex={-1}
+              aria-hidden
+              style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', width: 0, height: 0 }} className="ym-disable-keys"
+            />
+            <input
+              type="text"
+              inputMode="tel"
+              value={contact}
+              maxLength={100}
+              onChange={(e) => setContact(e.target.value)}
+              placeholder="Телефон или @telegram"
+              autoComplete="off"
+              aria-label="Контакт для ответа"
+              className="ym-disable-keys mt-3 w-full rounded-xl border border-[#e4e9e4] bg-[#f7f9f7] px-4 py-3 text-base text-ink outline-none transition-colors placeholder:text-[#b0b8b0] focus:border-grove"
+            />
 
-        <input
-          type="text"
-          value={honeypot}
-          onChange={(e) => setHoneypot(e.target.value)}
-          autoComplete="off"
-          tabIndex={-1}
-          aria-hidden
-          style={{ position: 'absolute', opacity: 0, pointerEvents: 'none', width: 0, height: 0 }} className="ym-disable-keys"
-        />
-        <input
-          type="text"
-          inputMode="tel"
-          value={contact}
-          onChange={(e) => setContact(e.target.value)}
-          placeholder="Телефон или @telegram — по желанию"
-          autoComplete="off"
-          aria-label="Ваш контакт, чтобы я мог написать первым (необязательно)"
-          className="ym-disable-keys mt-3 w-full rounded-xl border border-[#e4e9e4] bg-[#f7f9f7] px-4 py-3 text-base text-ink outline-none transition-colors placeholder:text-[#b0b8b0] focus:border-grove"
-        />
-
+            <button type="button" onClick={deliver} disabled={busy || !contact.trim()}
+              className="mt-3 w-full rounded-xl border-none bg-gold p-3 font-bold text-forest disabled:opacity-50">
+              {busy ? 'Отправляем…' : 'Передать чат управляющему'}
+            </button>
+            {failed && <p role="alert">Не удалось передать чат. Повторите попытку или позвоните.</p>}
+            <p className="m-0 mt-3 text-center text-[12px] leading-relaxed text-[#9aa39a]">
+              Нажимая «Передать чат управляющему», вы соглашаетесь на{' '}
+              <button
+                type="button"
+                onClick={() => setPrivacyOpen(true)}
+                className="cursor-pointer border-none bg-transparent p-0 text-[12px] text-[#9aa39a] underline transition-colors hover:text-forest"
+              >
+                обработку персональных данных
+              </button>
+            </p>
+          </>
+        )}
+        <p className="mt-3 text-[13px] text-subtle">Связаться без передачи переписки</p>
         <div className="mt-3 flex flex-col gap-2">
           <a
             href={telegramUrl}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={deliver}
             className="ym-disable-tracklink flex items-center justify-center gap-2 rounded-xl bg-gold px-4 py-3 text-[15px] font-bold text-ink no-underline transition-all duration-200 hover:-translate-y-px hover:bg-gold-dark"
           >
             <TelegramIcon />
@@ -144,24 +160,12 @@ export function HandoffCard({ draft, history, prefs, sent, onSent }: HandoffCard
           </a>
           <a
             href={siteConfig.phoneHref}
-            onClick={deliver}
             className="flex items-center justify-center gap-2 rounded-xl border border-forest/25 bg-white px-4 py-3 text-[15px] font-bold text-forest no-underline transition-colors hover:bg-grove-mint"
           >
             <PhoneIcon />
             Позвонить {siteConfig.phone}
           </a>
         </div>
-
-        <p className="m-0 mt-3 text-center text-[12px] leading-relaxed text-[#9aa39a]">
-          Нажимая кнопку, вы передаёте историю чата и соглашаетесь на{' '}
-          <button
-            type="button"
-            onClick={() => setPrivacyOpen(true)}
-            className="cursor-pointer border-none bg-transparent p-0 text-[12px] text-[#9aa39a] underline transition-colors hover:text-forest"
-          >
-            обработку персональных данных
-          </button>
-        </p>
       </div>
       {privacyOpen && <PrivacyModal document="consent" onClose={() => setPrivacyOpen(false)} />}
     </>

@@ -100,7 +100,8 @@ await check('An existing valid acceptance starts a counter on a new document', a
 });
 await check('Cached old forms are not attributed to the new consent version', async () => {
   assert.equal(e.form.readFormConsent(undefined),undefined);assert.equal(e.form.readFormConsent('old'),undefined);
-  const receipt=e.form.readFormConsent('2026-11-24');assert.equal(receipt.version,'2026-11-24');assert.equal(receipt.method,'submit_button');
+  assert.equal(e.form.readFormConsent('2026-11-24'),undefined);
+  const receipt=e.form.readFormConsent(e.config.PERSONAL_DATA_CONSENT_VERSION);assert.equal(receipt.version,e.config.PERSONAL_DATA_CONSENT_VERSION);assert.equal(receipt.method,'submit_button');
 });
 await check('Fast navigation before the first UTM effect recovers the entry campaign', async () => {
   const b=createEnv(); b.metrika.captureLandingContext();

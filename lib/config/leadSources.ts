@@ -1,8 +1,6 @@
 /**
  * Every value the frontend can put in a lead's `source` field, and the
- * human-readable label shown in the Telegram notification in its place —
- * a manager reading the channel shouldn't have to know what "quiz-page"
- * means. Components import the keys from here rather than hardcoding the
+ * human-readable label shown in the private lead inbox. Components import the keys from here rather than hardcoding the
  * string, so a typo can't silently produce a source the report doesn't
  * recognise (leadSourceLabel() falls back to "Сайт" for anything unlisted).
  */
@@ -80,5 +78,6 @@ export const LEAD_SOURCE_LABELS: Record<LeadSource, string> = {
 
 export function leadSourceLabel(source: string | undefined | null): string {
   if (!source) return 'Сайт';
-  return (LEAD_SOURCE_LABELS as Record<string, string>)[source] ?? 'Сайт';
+  return Object.prototype.hasOwnProperty.call(LEAD_SOURCE_LABELS, source)
+    ? (LEAD_SOURCE_LABELS as Record<string, string>)[source] : 'Сайт';
 }

@@ -8,12 +8,8 @@ import {
 import { LEAD_SOURCES, LEAD_SOURCE_LABELS } from '@/lib/config/leadSources';
 import { cleanText, cleanLine } from '@/lib/utils/sanitize';
 import { UTM_KEYS } from '@/lib/utils/utm';
-import { telegramFetch } from '@/lib/server/telegram';
-import { appendLeadLog } from '@/lib/server/leadLog';
+import { receiveApplication } from '@/lib/server/inbox';
 import { readFormConsent } from '@/lib/server/formConsent';
-// undici's own FormData, not the ambient global one — telegramFetch's
-// RequestInit type comes from undici and only structurally matches its own.
-import { FormData as UndiciFormData } from 'undici';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,7 +27,7 @@ const hits = new Map<string, number[]>();
 
 function clientIp(req: NextRequest): string {
   const fwd = req.headers.get('x-forwarded-for');
-  if (fwd) return fwd.split(',')[0].trim();
+  if (fwd) return fwd.split(',').pop()!.trim();
   return req.headers.get('x-real-ip') ?? 'unknown';
 }
 
@@ -83,9 +79,7 @@ const SIGNATURE_CHECKS: Record<AllowedExtension, (buf: Buffer) => boolean> = {
  * ------------------------------------------------------------------ */
 
 /**
- * The uploaded name is never used for a filesystem path — nothing is written to
- * disk — but it is still echoed into Telegram, so the name is rebuilt from an
- * allowlist of letters, digits, space, dot, underscore and hyphen. That drops
+ * The download filename is rebuilt from an allowlist of letters, digits, space, dot, underscore and hyphen. That drops
  * path separators along with bidi overrides — the trick behind a file that
  * displays as `smeta_fdp.exe` while really ending in `.pdf`, and vice versa.
  */
@@ -125,7 +119,7 @@ export async function POST(req: NextRequest) {
 
   // Honeypot — a bot fills the hidden field. Answer 200 so it cannot probe.
   if (cleanLine(form.get('website'), 200)) {
-    console.warn('[estimate] honeypot triggered from', ip);
+    console.warn('[estimate] honeypot triggered');
     return NextResponse.json({ ok: true });
   }
 
@@ -160,15 +154,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'file too large' }, { status: 413 });
     }
     if (!SIGNATURE_CHECKS[ext](buffer)) {
-      console.warn('[estimate] signature mismatch for .%s from %s', ext, ip);
+      console.warn('[estimate] signature mismatch');
       return NextResponse.json({ error: 'file content does not match its type' }, { status: 415 });
     }
 
     document = { buffer, filename: safeFilename(file.name, ext) };
   }
 
-  // Same utm_* capture as /api/lead — see lib/utils/utm.ts. cleanLine, not
-  // cleanText: a newline in a UTM value must not forge an extra line here.
   const utm = UTM_KEYS
     .map((key) => {
       const value = cleanLine(form.get(key), 150);
@@ -177,75 +169,9 @@ export async function POST(req: NextRequest) {
     .filter(Boolean)
     .join(' · ');
 
-  const logBase = {
-    route: 'estimate' as const,
-    source: LEAD_SOURCE_LABELS[LEAD_SOURCES.estimateAudit],
-    name, phone, message, utm,
+  return receiveApplication({
+    route: 'estimate', source: LEAD_SOURCE_LABELS[LEAD_SOURCES.estimateAudit],
+    name, phone, message, utm, file: document?.filename,
     consent: readFormConsent(form.get('personalDataConsentVersion')),
-    file: document?.filename,
-  };
-
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) {
-    await appendLeadLog({ ...logBase, delivered: false, error: 'TELEGRAM_BOT_TOKEN/CHAT_ID not configured' });
-    return NextResponse.json({ error: 'not configured' }, { status: 500 });
-  }
-
-  // No parse_mode anywhere below, so user text is never interpreted as markup.
-  const text = [
-    '📄 Смета на пересчёт — ТиЯКСа.Ремонт',
-    '',
-    `Имя: ${name}`,
-    `Контакт: ${phone}`,
-    message ? `Комментарий: ${message}` : null,
-    document ? `Файл: ${document.filename}` : 'Файл: не приложен',
-    utm ? `UTM-метки: ${utm}` : null,
-    '',
-    `Источник: ${LEAD_SOURCE_LABELS[LEAD_SOURCES.estimateAudit]}`,
-  ].filter(Boolean).join('\n');
-
-  try {
-    if (document) {
-      const payload = new UndiciFormData();
-      payload.append('chat_id', chatId);
-      payload.append('caption', text.slice(0, 1024));
-      payload.append(
-        'document',
-        new Blob([new Uint8Array(document.buffer)]),
-        document.filename,
-      );
-
-      const res = await telegramFetch(`https://api.telegram.org/bot${token}/sendDocument`, {
-        method: 'POST',
-        body: payload,
-      });
-      if (!res.ok) {
-        const detail = await res.text();
-        console.error('[estimate] Telegram sendDocument failed:', res.status, detail);
-        await appendLeadLog({ ...logBase, delivered: false, error: `telegram ${res.status}: ${detail.slice(0, 300)}` });
-        return NextResponse.json({ error: 'telegram error' }, { status: 502 });
-      }
-    } else {
-      const res = await telegramFetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: chatId, text }),
-      });
-      if (!res.ok) {
-        const detail = await res.text();
-        console.error('[estimate] Telegram sendMessage failed:', res.status, detail);
-        await appendLeadLog({ ...logBase, delivered: false, error: `telegram ${res.status}: ${detail.slice(0, 300)}` });
-        return NextResponse.json({ error: 'telegram error' }, { status: 502 });
-      }
-    }
-  } catch (err) {
-    console.error('[estimate] fetch error:', err);
-    await appendLeadLog({ ...logBase, delivered: false, error: err instanceof Error ? err.message : String(err) });
-    return NextResponse.json({ error: 'fetch failed' }, { status: 502 });
-  }
-
-  await appendLeadLog({ ...logBase, delivered: true });
-
-  return NextResponse.json({ ok: true });
+  }, document?.buffer);
 }

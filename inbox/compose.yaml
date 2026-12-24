@@ -1,0 +1,32 @@
+services:
+  cabinet:
+    image: dockerhub.timeweb.cloud/library/node:22-alpine
+    restart: unless-stopped
+    working_dir: /srv
+    command: ["node", "--use-env-proxy", "server.mjs"]
+    user: "1001:1001"
+    read_only: true
+    init: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 480m
+    pids_limit: 64
+    env_file:
+      - path: ./notify.env
+        format: raw
+    volumes:
+      - ./src:/srv:ro
+      - ./store:/store
+      - /root/tiyaksa/data/inbox:/bridge
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: n8n_default
+      traefik.http.routers.tiyaksa-cabinet.rule: "Host(`tiyaksa.ru`) && (Path(`/cabinet`) || PathPrefix(`/cabinet/`))"
+      traefik.http.routers.tiyaksa-cabinet.entrypoints: websecure
+      traefik.http.routers.tiyaksa-cabinet.tls.certresolver: mytlschallenge
+      traefik.http.routers.tiyaksa-cabinet.priority: "200"
+      traefik.http.services.tiyaksa-cabinet.loadbalancer.server.port: "8080"
+    networks: [n8n_default]
+networks:
+  n8n_default:
+    external: true

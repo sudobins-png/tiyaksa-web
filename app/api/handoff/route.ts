@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { HANDOFF_REASONS, MAX_MESSAGE_CHARS } from '@/lib/assistant/types';
-import { allowHandoff, buildHandoffMessage } from '@/lib/server/assistant/handoff';
+import { preferencesLine } from '@/lib/assistant/format';
+import { HANDOFF_REASON_LABELS, HANDOFF_REASONS, MAX_MESSAGE_CHARS } from '@/lib/assistant/types';
+import { allowHandoff } from '@/lib/server/assistant/handoff';
 import { getClientIp, originAllowed } from '@/lib/server/assistant/http';
 import { preferencesSchema } from '@/lib/server/assistant/tools';
-import { telegramFetch } from '@/lib/server/telegram';
+import { receiveApplication } from '@/lib/server/inbox';
 import { cleanLine, cleanText } from '@/lib/utils/sanitize';
 import { UTM_KEYS } from '@/lib/utils/utm';
 import { readFormConsent } from '@/lib/server/formConsent';
-import { appendLeadLog } from '@/lib/server/leadLog';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -31,17 +31,11 @@ const bodySchema = z.object({
   personalDataConsentVersion: z.string().max(30).optional(),
 });
 
-/**
- * "Talk to a human": posts the visitor's chat history into the leads channel
- * so Lev has the context before — or without — the visitor writing to his
- * Telegram account. The visitor's own click on the t.me link is what actually
- * opens the conversation; this is only the briefing that goes with it.
- */
 export async function POST(req: NextRequest) {
   if (!originAllowed(req)) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
 
   const raw = await req.text();
-  if (raw.length > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413 });
+  if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) return NextResponse.json({ error: 'too large' }, { status: 413 });
 
   let json: unknown;
   try {
@@ -61,10 +55,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'rate' }, { status: 429, headers: { 'Retry-After': '3600' } });
   }
 
-  const token = process.env.TELEGRAM_BOT_TOKEN;
-  const chatId = process.env.TELEGRAM_CHAT_ID;
-  if (!token || !chatId) return NextResponse.json({ error: 'not configured' }, { status: 503 });
-
   const utm = UTM_KEYS.map((key) => {
     const value = cleanLine((json as Record<string, unknown>)[key], 150);
     return value && `${key}=${value}`;
@@ -72,38 +62,15 @@ export async function POST(req: NextRequest) {
     .filter(Boolean)
     .join(' · ');
 
-  const text = buildHandoffMessage({
-    messages: parsed.data.messages
-      .slice(-MAX_CHAT_MESSAGES)
-      .map((m) => ({ role: m.role, content: cleanText(m.content, MAX_MESSAGE_CHARS) }))
-      .filter((m) => m.content),
-    preferences: parsed.data.preferences ?? {},
-    reason: parsed.data.reason,
-    summary: parsed.data.summary,
-    name: parsed.data.name,
-    contact: parsed.data.contact,
-    utm,
-  });
-
-  try {
-    const res = await telegramFetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, text }),
-    });
-    if (!res.ok) {
-      console.error('[handoff] Telegram error:', res.status, (await res.text()).slice(0, 300));
-      return NextResponse.json({ error: 'telegram error' }, { status: 502 });
-    }
-  } catch (err) {
-    console.error('[handoff] fetch error:', err instanceof Error ? err.message : err);
-    return NextResponse.json({ error: 'fetch failed' }, { status: 502 });
-  }
-
-  await appendLeadLog({
+  const data = parsed.data;
+  const transcript = data.messages.slice(-MAX_CHAT_MESSAGES)
+    .map(m => (m.role === 'user' ? 'Клиент: ' : 'Помощник: ') + cleanLine(m.content, MAX_MESSAGE_CHARS))
+    .join('\n');
+  return receiveApplication({
     route: 'handoff', source: 'Чат — передача сотруднику',
-    name: parsed.data.name || '', phone: parsed.data.contact || '',
-    delivered: true, consent: readFormConsent(parsed.data.personalDataConsentVersion),
+    name: cleanLine(data.name, 100), phone: cleanLine(data.contact, 100),
+    params: preferencesLine(data.preferences ?? {}), transcript, utm,
+    message: [HANDOFF_REASON_LABELS[data.reason], cleanText(data.summary, 500)].filter(Boolean).join('\n'),
+    consent: readFormConsent(data.personalDataConsentVersion),
   });
-  return NextResponse.json({ ok: true });
 }

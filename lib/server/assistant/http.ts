@@ -4,7 +4,7 @@ const ALLOWED_HOSTS = new Set(['tiyaksa.ru', 'www.tiyaksa.ru', 'localhost', '127
 
 export function getClientIp(req: NextRequest): string {
   const xff = req.headers.get('x-forwarded-for');
-  return xff ? xff.split(',')[0].trim() : 'unknown';
+  return xff ? xff.split(',').pop()!.trim() : 'unknown';
 }
 
 /** Browsers always send Origin on a cross-site POST; a foreign one is refused. */

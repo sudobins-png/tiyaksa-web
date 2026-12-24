@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { PrivacyModal } from '@/components/ui/PrivacyModal';
 import { managerInfo, siteConfig } from '@/data/content';
-import { buildTelegramHandoffUrl } from '@/lib/assistant/format';
 import {
   MANAGER_TELEGRAM,
   type AssistantPreferences,
@@ -43,7 +42,8 @@ export function HandoffCard({ draft, history, prefs, sent, onSent }: HandoffCard
   const [failed, setFailed] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
 
-  const telegramUrl = buildTelegramHandoffUrl(draft.summary, prefs, history);
+  // Never put questions, summaries or contact details in an external URL.
+  const telegramUrl = `https://t.me/${MANAGER_TELEGRAM}`;
 
   // Runs from the link's own onClick, so the browser still follows the link
   // (opening Telegram or the dialer) — this only delivers the briefing.
@@ -80,7 +80,7 @@ export function HandoffCard({ draft, history, prefs, sent, onSent }: HandoffCard
         </p>
         <p className="m-0 mt-1 text-[14px] leading-snug text-subtle">
           {failed
-            ? 'Автоматически передать переписку не получилось, но краткое содержание уже в сообщении для Telegram.'
+            ? 'Передать переписку не удалось. Напишите управляющему в Telegram или позвоните.'
             : 'Если Telegram не открылся, нажмите на ссылку ниже или позвоните.'}
         </p>
         <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[14px] font-bold">
@@ -108,7 +108,7 @@ export function HandoffCard({ draft, history, prefs, sent, onSent }: HandoffCard
           </div>
         </div>
         <p className="m-0 mt-3 text-[14px] leading-snug text-subtle">
-          Сохраню историю этой переписки — повторять ничего не придётся.
+          При нажатии любой кнопки ниже отправим переписку и ваш контакт, если вы его укажете, в закрытый канал сотрудников в Telegram.
         </p>
 
         <input

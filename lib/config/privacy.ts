@@ -1,4 +1,4 @@
-export const PRIVACY_VERSION = '2026-12-11';
+export const PRIVACY_VERSION = '2026-12-24';
 export const PERSONAL_DATA_CONSENT_VERSION = '2026-11-24';
 export const ANALYTICS_CONSENT_VERSION = '2026-12-11';
 

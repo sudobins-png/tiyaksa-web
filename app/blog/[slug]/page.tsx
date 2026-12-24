@@ -7,6 +7,9 @@ import { JsonLd } from '@/components/seo/JsonLd';
 import { pageMetadata } from '@/lib/seo/metadata';
 import { Breadcrumbs } from '@/components/seo/Breadcrumbs';
 import { enrichArticleLinks } from '@/lib/seo/blogInternalLinks';
+import { NewsletterSignup } from '@/components/blog/NewsletterSignup';
+import { newsletterPlacement } from '@/lib/seo/newsletterPlacement';
+import { getNewsletterUiConfig } from '@/lib/seo/newsletterUi';
 import { BLOG_AUTHOR, decodeHtmlEntities, fetchPostBySlug, getArticleJsonLd, getFeaturedImage, getMetaDescription, sanitizePostHtml, sanitizeTitleHtml, stripHtml, stripHtmlArtifact, toIsoUtc } from '@/lib/server/wordpress';
 
 interface PageProps {
@@ -49,6 +52,9 @@ export default async function BlogPostPage({ params }: PageProps) {
   const image = getFeaturedImage(post);
   const jsonLd = getArticleJsonLd(post);
   const published = toIsoUtc(post.date_gmt);
+  const articleHtml = sanitizePostHtml(enrichArticleLinks(post.slug, stripHtmlArtifact(post.content.rendered)));
+  const newsletterVersions = await getNewsletterUiConfig();
+  const newsletter = newsletterVersions ? newsletterPlacement(articleHtml) : null;
 
   return (
     <>
@@ -85,7 +91,16 @@ export default async function BlogPostPage({ params }: PageProps) {
             {BLOG_AUTHOR} · <time dateTime={published}>{formatPostDate(published)}</time>
           </p>
 
-          <div className="article-content" dangerouslySetInnerHTML={{ __html: sanitizePostHtml(enrichArticleLinks(post.slug, stripHtmlArtifact(post.content.rendered))) }} />
+          {newsletter && newsletterVersions ? (
+            <>
+              <div className="article-content" dangerouslySetInnerHTML={{ __html: newsletter.before }} />
+              <NewsletterSignup sourceSlug={post.slug} {...newsletterVersions} />
+              <div className="article-content" dangerouslySetInnerHTML={{ __html: newsletter.after }} />
+            </>
+          ) : <>
+            <div className="article-content" dangerouslySetInnerHTML={{ __html: articleHtml }} />
+            {newsletterVersions && <NewsletterSignup sourceSlug={post.slug} {...newsletterVersions} />}
+          </>}
         </article>
       </main>
       <Footer />

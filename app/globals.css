@@ -239,3 +239,130 @@ input[type='range']::-moz-range-thumb {
 @media (prefers-reduced-motion: reduce) {
   .assistant-in { animation: none; }
 }
+
+/* Blog newsletter: approved inline card; no popup or additional CTA. */
+.tx-subscribe {
+  box-sizing: border-box;
+  background: #edf3ed;
+  border: 1px solid transparent;
+  outline: 2px dashed #77967b;
+  outline-offset: -2px;
+  border-radius: 16px;
+  padding: 24px;
+  margin: 28px 0 32px;
+  color: #1a1d1a;
+}
+.tx-nl-head {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.tx-nl-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  border: 1px solid #d1dfd2;
+  border-radius: 12px;
+  color: #1b4f1b;
+}
+.tx-nl-kicker {
+  display: block;
+  font-size: 12px;
+  line-height: 1.35;
+  color: #2e7d32;
+  letter-spacing: .015em;
+  font-weight: 700;
+  margin: 0 0 5px;
+}
+.tx-subscribe h2 {
+  color: #1b4f1b;
+  font-size: 24px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -.025em;
+  margin: 0 0 8px;
+}
+.tx-nl-description {
+  font-size: 15px;
+  line-height: 1.5;
+  color: #4a544a;
+  margin: 0;
+}
+.tx-nl-form { margin: 18px 0 0; }
+.tx-nl-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.tx-nl-row { display: flex; gap: 8px; align-items: stretch; }
+.tx-nl-email { min-width: 0; flex: 1; }
+.tx-nl-row input[type=email] {
+  font: inherit;
+  font-size: 16px;
+  width: 100%;
+  height: 48px;
+  border: 1px solid #cbd9cc;
+  border-radius: 10px;
+  padding: 0 14px;
+  background: #fff;
+  color: #1a1d1a;
+  box-sizing: border-box;
+}
+.tx-nl-row input[type=email]:focus-visible,
+.tx-nl-row button:focus-visible,
+.tx-nl-consent input:focus-visible,
+.tx-nl-consent a:focus-visible {
+  outline: 2px solid #2e7d32;
+  outline-offset: 2px;
+}
+.tx-nl-row input::placeholder { color: #687368; }
+.tx-nl-row button {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  color: #1a1d1a;
+  background: #f0b429;
+  border-radius: 10px;
+  padding: 0 19px;
+  min-height: 48px;
+  white-space: normal;
+  cursor: pointer;
+}
+.tx-nl-row button:hover:not(:disabled) { background: #e0a516; }
+.tx-nl-row button:disabled { opacity: .8; cursor: wait; }
+.tx-nl-consent {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #4a544a;
+  margin-top: 12px;
+  cursor: pointer;
+}
+.tx-nl-consent + .tx-nl-consent { margin-top: 8px; }
+.tx-nl-consent input {
+  appearance: auto;
+  -webkit-appearance: checkbox;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+  accent-color: #2e7d32;
+}
+.tx-nl-consent a { color: #1b4f1b; text-decoration: underline; text-underline-offset: 2px; }
+.tx-nl-status { font-size: 14px; line-height: 1.5; margin-top: 10px; color: #1b4f1b; }
+.tx-nl-status:empty { margin: 0; }
+/* Native 16px font size avoids iOS form zoom, and a single column prevents
+   horizontal overflow on smaller phones. */
+@media (max-width: 600px) {
+  .tx-subscribe { padding: 18px; margin: 24px 0 28px; border-radius: 14px; }
+  .tx-nl-head { grid-template-columns: 36px minmax(0, 1fr); gap: 11px; }
+  .tx-nl-icon { width: 36px; height: 36px; border-radius: 9px; }
+  .tx-nl-icon svg { width: 25px; height: 25px; }
+  .tx-subscribe h2 { font-size: 20px; }
+  .tx-nl-description { font-size: 14px; }
+  .tx-nl-form { margin-top: 16px; }
+  .tx-nl-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tx-nl-row input[type=email], .tx-nl-row button { min-height: 46px; }
+  .tx-nl-row button { width: 100%; }
+}

@@ -100,3 +100,13 @@ export function syncMetrika(): void {
     lastUrl = url;
   }
 }
+
+/** After the server accepts a newsletter request, without any personal data,
+ * source slug or other parameters. No queued goal before script readiness. */
+export function trackNewsletterSubmitAccepted(): void {
+  if (typeof window !== 'undefined' && initialized && scriptReady &&
+      getAnalyticsDecision() === 'accepted') {
+    // Analytics failure must never affect the subscription's response.
+    try { window.ym?.(COUNTER_ID, 'reachGoal', 'newsletter_submit_accepted'); } catch { /* optional analytics */ }
+  }
+}

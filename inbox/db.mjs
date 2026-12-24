@@ -19,6 +19,10 @@ db.exec(`
    digest TEXT PRIMARY KEY, login TEXT REFERENCES staff ON DELETE CASCADE,
    csrf TEXT, expires INTEGER, seen INTEGER
  );
+ CREATE TABLE IF NOT EXISTS login_limits (
+   bucket TEXT PRIMARY KEY, attempts INTEGER NOT NULL, until INTEGER NOT NULL
+ );
+ CREATE INDEX IF NOT EXISTS limits_expiry ON login_limits(until);
  CREATE TABLE IF NOT EXISTS leads (
    id INTEGER PRIMARY KEY AUTOINCREMENT, created INTEGER NOT NULL,
    fingerprint TEXT NOT NULL, payload TEXT NOT NULL, status TEXT DEFAULT 'new',
@@ -50,6 +54,30 @@ export function transaction(fn) {
 }
 export const token = () => randomBytes(32).toString('base64url')
 export const digest = s => createHash('sha256').update(s).digest('hex')
+export const idleMs = 30 * 60000
+export const lifetimeMs = 8 * 3600000
+export function purgeExpired(now=Date.now()) {
+  run('DELETE FROM sessions WHERE expires<=? OR seen<=?',now,now-idleMs)
+  run('DELETE FROM login_limits WHERE until<=?',now)
+}
+
+// Count attempts before doing the expensive password check. Do not retain IPs,
+// attempted usernames or passwords in the table. The global limit bounds its size.
+export function reserveLogin(login,ip,now=Date.now()) {
+  const keys = [['ip:'+digest(ip),6], ['account:'+digest(login),12], ['global',60]]
+  return transaction(()=>{
+    purgeExpired(now)
+    for (const [bucket,max] of keys) {
+      const current=one('SELECT attempts,until FROM login_limits WHERE bucket=?',bucket)
+      if (current && current.attempts>=max) return Math.ceil((current.until-now)/1000)
+    }
+    for (const [bucket] of keys) {
+      run('INSERT INTO login_limits VALUES(?,1,?) ON CONFLICT(bucket) DO UPDATE SET attempts=attempts+1',
+        bucket,now+600000)
+    }
+    return 0
+  })
+}
 const derive = promisify(scrypt)
 export const hashPassword = (password,salt) =>
   derive(password,salt,64,{N: 32768, r:8, p:3, maxmem: 64*1024*1024})
@@ -59,9 +87,14 @@ export async function loginSession(login,password) {
   if (!account || !timingSafeEqual(account.verifier,verifier)) return null
   const secret = token(), now = Date.now()
   // Do not create a session if the credentials changed while scrypt was running.
-  const result = run('INSERT INTO sessions SELECT ?,login,?,?,? FROM staff WHERE login=? AND salt=?',
-    digest(secret),token(),now+12*3600000,now,login,account.salt)
-  return result.changes ? secret : null
+  return transaction(()=>{
+    const result = run('INSERT INTO sessions SELECT ?,login,?,?,? FROM staff WHERE login=? AND salt=?',
+      digest(secret),token(),now+lifetimeMs,now,login,account.salt)
+    if (!result.changes) return null
+    run('DELETE FROM login_limits WHERE bucket=?','account:'+digest(login))
+    run('DELETE FROM sessions WHERE login=? AND digest NOT IN (SELECT digest FROM sessions WHERE login=? ORDER BY expires DESC, rowid DESC LIMIT 3)',login,login)
+    return secret
+  })
 }
 export function event(id,login,action) {
   run('INSERT INTO events VALUES(?,?,?,?)',id,login,Date.now(),action)

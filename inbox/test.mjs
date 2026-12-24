@@ -7,7 +7,7 @@ import { createRequire } from 'node:module'
 const dir=mkdtempSync('/tmp/tiyaksa-test-')
 Object.assign(process.env,{INBOX_TEST:'1',INBOX_STORE:dir,LEAD_LOG_DIR:dir,TELEGRAM_BOT_TOKEN:'dummy',TELEGRAM_CHAT_ID:'test'})
 const {cabinet,bridge}=await import('./server.mjs')
-const {run,one,token,hashPassword}=await import('./db.mjs')
+const {run,one,token,hashPassword,reserveLogin,idleMs,purgeExpired}=await import('./db.mjs')
 const {notify}=await import('./notify.mjs')
 const socket=dir+'/inbox/accept.sock'
 mkdirSync(dir+'/inbox')
@@ -23,9 +23,9 @@ const close=async server=>{
 try {
   await serve(bridge,socket)
   await serve(cabinet,{host:'127.0.0.1',port:0})
-  const request=(path,form,cookie='',origin='https://tiyaksa.ru')=>new Promise((resolve,reject)=>{
+  const request=(path,form,cookie='',origin='https://tiyaksa.ru',extra={})=>new Promise((resolve,reject)=>{
     const req=http.request({host:'127.0.0.1',port:cabinet.address().port,path:'/cabinet/'+path,method:form?'POST':'GET',
-      headers:{host:'tiyaksa.ru','x-forwarded-proto':'https',origin,cookie,'content-type':'application/x-www-form-urlencoded'}},res=>{
+      headers:{host:'tiyaksa.ru','x-forwarded-proto':'https',origin,cookie,'content-type':'application/x-www-form-urlencoded',...extra}},res=>{
       const chunks=[]
       res.on('data',c=>chunks.push(c))
       res.on('end',()=>resolve({code:res.statusCode,headers:res.headers,text:Buffer.concat(chunks).toString()}))
@@ -33,6 +33,25 @@ try {
     req.on('error',reject)
     req.end(form?new URLSearchParams(form).toString():undefined)
   })
+  for(const path of ['','style.css','lead/1','file/1','unknown']){
+    const r=await request(path)
+    assert.match(r.headers['x-robots-tag'],/noindex, nofollow/)
+    assert.equal(r.headers['cross-origin-resource-policy'],'same-origin')
+    assert.equal(r.headers['referrer-policy'],'same-origin')
+    assert.match(r.headers['content-security-policy'],/frame-ancestors 'none'/)
+    assert.match(r.headers['cache-control'],/no-store/)
+    if (!path) assert.match(r.text,/<meta name="robots" content="noindex, nofollow/)
+  }
+  assert.equal((await request('login',{},'',undefined,{'sec-fetch-site':'cross-site'})).code,403)
+  assert.equal((await request('login',{password:'a'.repeat(2200)})).code,413)
+  const now=Date.now()
+  for(let i=0;i<12;i++) assert.equal(reserveLogin('trial','example'+i,now),0)
+  assert.equal(reserveLogin('trial','new',now),600)
+  for(let i=0;i<6;i++) assert.equal(reserveLogin('login'+i,'example',now),0)
+  assert.equal(reserveLogin('login6','example',now),600)
+  purgeExpired(now+600001)
+  assert.equal(one('SELECT count(*) n FROM login_limits').n,0)
+  console.log('PASS crawler directives, headers, request limits and persistent throttle expiry')
   const password=token(), salt=token()
   run('INSERT INTO staff VALUES(?,?,?)','test',salt,await hashPassword(password,salt))
   assert.equal((await request('lead/1')).code,401)
@@ -115,6 +134,27 @@ try {
   assert(one('SELECT notified FROM leads WHERE id=1').notified)
   assert.equal((await request('logout',{csrf},cookie)).code,303)
   assert.equal((await request('file/2',null,cookie)).code,401)
+  const enter=async()=>{
+    const r=await request('login',{login:'test',password})
+    assert.equal(r.code,303)
+    assert.match(r.headers['set-cookie'][0],/Max-Age=28800/)
+    return r.headers['set-cookie'][0].split(';')[0]
+  }
+  const first=await enter(),second=await enter()
+  const check=await request('',null,first)
+  const allToken=check.text.match(/name="csrf" value="([^"]+)"/)[1]
+  assert.equal((await request('logout',{csrf:allToken,scope:'all'},first)).code,303)
+  assert.equal((await request('file/2',null,second)).code,401)
+  const stale=await enter()
+  run('UPDATE sessions SET seen=?',Date.now()-idleMs-1)
+  assert.equal((await request('lead/1',null,stale)).code,401)
+  purgeExpired()
+  assert.equal(one('SELECT count(*) n FROM sessions').n,0)
+  run('UPDATE login_limits SET attempts=6 WHERE bucket LIKE ?', 'ip:%')
+  const limited=await request('login',{login:'test',password})
+  assert.equal(limited.code,429)
+  assert(+limited.headers['retry-after']>0)
+  console.log('PASS logout everywhere, inactivity expiry and login throttling')
   await close(bridge)
   if (submit) assert.equal(await submit('lead',{name:'test'}),503)
   console.log('PASS download, status, conflict, failed delivery, retry, privacy, logout, closed bridge')

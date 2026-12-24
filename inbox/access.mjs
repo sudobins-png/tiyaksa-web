@@ -1,5 +1,5 @@
 // Run only from the VPS console. Passwords are never passed on the command line.
-import { token, hashPassword, transaction, run } from './db.mjs'
+import { token, digest, hashPassword, transaction, run } from './db.mjs'
 const [, , action, login] = process.argv
 if (!/^[a-z][a-z0-9._-]{2,31}$/.test(login || '') || !['add','reset','revoke'].includes(action)) {
   console.error('node access.mjs add|reset|revoke LOGIN')
@@ -17,6 +17,7 @@ if (action === 'revoke') {
       throw Error('Unknown user')
     }
     run('DELETE FROM sessions WHERE login=?',login)
+    run('DELETE FROM login_limits WHERE bucket=?','account:'+digest(login))
   })
   console.log('Логин:', login, '\nПароль (сохраните в менеджере паролей):',password)
 }

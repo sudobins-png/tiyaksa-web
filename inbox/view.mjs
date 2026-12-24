@@ -1,4 +1,4 @@
-import { all, one } from './db.mjs'
+import { all } from './db.mjs'
 
 const html = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const time = date => new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'}).format(date)
@@ -12,8 +12,9 @@ const csrf = session => `<input type="hidden" name="csrf" value="${session.csrf}
 const brand = '<a class="brand" href="/cabinet/"><i>Т</i>ТиЯКСа<span>.Ремонт</span></a>'
 function page(body,session) {
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex">
   <title>Заявки · ТиЯКСа.Ремонт</title><link rel="stylesheet" href="/cabinet/style.css"></head>
-  <body>${session ? `<header><div>${brand}<form action="/cabinet/logout" method="post">${csrf(session)}${html(session.login)}<button class="light">Выйти</button></form></div></header>` : ''}
+  <body>${session ? `<header><div>${brand}<form action="/cabinet/logout" method="post">${csrf(session)}${html(session.login)}<button class="light">Выйти</button><button class="light" name="scope" value="all">Выйти везде</button></form></div></header>` : ''}
   <main>${body}</main></body></html>`
 }
 export function signin(error='') {

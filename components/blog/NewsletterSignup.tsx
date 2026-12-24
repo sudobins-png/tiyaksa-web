@@ -23,8 +23,9 @@ export function NewsletterSignup({ sourceSlug, dataConsentVersion, consentVersio
     const form = event.currentTarget;
     const values = new FormData(form);
     const email = String(values.get('email') || '').trim();
+    const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
     if (!form.checkValidity() || !email || values.get('dataConsent') !== 'yes' ||
-        values.get('consent') !== 'yes') {
+        submitter?.name !== 'requestAction' || submitter.value !== 'request-checklist' || submitter.form !== form) {
       form.reportValidity();
       return;
     }
@@ -40,7 +41,7 @@ export function NewsletterSignup({ sourceSlug, dataConsentVersion, consentVersio
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, dataConsent: true, consent: true, sourceSlug, dataConsentVersion, consentVersion }),
+        body: JSON.stringify({ email, dataConsent: true, requestAction: submitter.value, sourceSlug, dataConsentVersion }),
         signal: controller.signal,
       });
       if (response.status === 202) {
@@ -52,11 +53,11 @@ export function NewsletterSignup({ sourceSlug, dataConsentVersion, consentVersio
         trackNewsletterSubmitAccepted();
       } else if (response.status === 409) {
         setStaleConsents(true);
-        setMessage('Условия согласий изменились. Обновите страницу, перечитайте их и отметьте поля снова.');
+        setMessage('Условия согласий изменились. Обновите страницу, перечитайте их и отметьте согласие снова.');
       } else if (response.status === 429) {
         setMessage('Слишком много попыток. Попробуйте позже.');
       } else if (response.status === 400) {
-        setMessage('Проверьте email и оба согласия, затем попробуйте снова.');
+        setMessage('Проверьте email и согласие на обработку данных, затем попробуйте снова.');
       } else {
         setMessage('Не удалось принять заявку. Попробуйте позже.');
       }
@@ -83,8 +84,7 @@ export function NewsletterSignup({ sourceSlug, dataConsentVersion, consentVersio
         <div>
           <span className="tx-nl-kicker">Бесплатно за подписку</span>
           <h2 id="newsletter-title">Чек-лист подготовки к ремонту</h2>
-          <p className="tx-nl-description">Что продумать до начала работ, чтобы не забыть важное.
-            Пришлём на почту вместе с полезными советами по ремонту.</p>
+          <p className="tx-nl-description">Что продумать до начала работ, чтобы не забыть важное.</p>
         </div>
       </div>
       {/*
@@ -103,16 +103,13 @@ export function NewsletterSignup({ sourceSlug, dataConsentVersion, consentVersio
                 <input type="email" placeholder="Ваш email" name="email" autoComplete="email"
                   required maxLength={254} className="ym-disable-keys" />
               </label>
-              <button type="submit">{busy ? 'Отправляем…' : 'Получить чек-лист'}</button>
+              <button type="submit" name="requestAction" value="request-checklist">{busy ? 'Отправляем…' : 'Подписаться и получить чек-лист'}</button>
             </div>
             <label className="tx-nl-consent">
               <input type="checkbox" required name="dataConsent" value="yes" />
-              <span>Соглашаюсь на <a href="/newsletter/data-consent" target="_blank" rel="noopener noreferrer">обработку персональных данных для подписки</a>.</span>
+              <span>Соглашаюсь на <a href="/newsletter/data-consent" target="_blank" rel="noopener noreferrer">обработку персональных данных для получения чек-листа</a>.</span>
             </label>
-            <label className="tx-nl-consent">
-              <input type="checkbox" required name="consent" value="yes" />
-              <span>Соглашаюсь <a href="/newsletter/mailing-consent" target="_blank" rel="noopener noreferrer">получать письма о ремонте</a>. Отписаться можно в любой момент.</span>
-            </label>
+
           </fieldset>
         </form>
       )}

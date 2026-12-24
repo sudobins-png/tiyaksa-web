@@ -9,11 +9,11 @@ const MAX_BYTES = 2048;
 const schema = z.object({
   email: z.string().trim().email().max(254).transform(v => v.toLowerCase()).refine(v => v.split('@')[0].length <= 64 && /^[a-z0-9_+%-]+(?:\.[a-z0-9_+%-]+)*@[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/.test(v)),
   dataConsent: z.literal(true),
-  consent: z.literal(true),
+  requestAction: z.literal('request-checklist'),
   dataConsentVersion: z.string().min(1).max(64),
-  consentVersion: z.string().min(1).max(64),
   sourceSlug: z.string().max(160).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
 }).strict();
+const legacySchema = schema.omit({ requestAction: true }).extend({ consent: z.literal(true), consentVersion: z.string().min(1).max(64) }).strict();
 
 function reply(status: number) {
   // No subscriber identity, existence, or provider details leave this route.
@@ -49,12 +49,12 @@ export async function POST(req: NextRequest) {
     try { raw = JSON.parse(Buffer.concat(chunks).toString('utf8')); }
     catch { return reply(400); }
     const parsed = schema.safeParse(raw);
-    if (!parsed.success) return reply(400);
-    const { email, sourceSlug, dataConsentVersion, consentVersion } = parsed.data;
-    if (dataConsentVersion !== cfg.data.version || consentVersion !== cfg.email.version) return reply(409);
+    if (!parsed.success) return reply(legacySchema.safeParse(raw).success ? 409 : 400);
+    const { email, sourceSlug, dataConsentVersion } = parsed.data;
+    if (dataConsentVersion !== cfg.data.version) return reply(409);
 
     await assertConsentSnapshots(cfg);
-    const reserved = await reserveNewsletter(cfg, email, sourceSlug);
+    const reserved = await reserveNewsletter(cfg, email, sourceSlug, new Date(), parsed.data.requestAction);
     if (reserved.kind === 'limit') return reply(429);
     if (reserved.kind === 'duplicate') return reply(202);
     let accepted = false;

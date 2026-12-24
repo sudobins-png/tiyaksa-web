@@ -18,13 +18,15 @@ const { getNewsletterConfig, assertConsentSnapshots, reserveNewsletter, finishNe
     assert.equal(getNewsletterConfig(), null);
     const hash = s => crypto.createHash('sha256').update(s).digest('hex');
     Object.assign(process.env, {
-      NEWSLETTER_ENABLED:'true', NEWSLETTER_CONSENTS_APPROVED:'true',
+      NEWSLETTER_ENABLED:'true', NEWSLETTER_CONSENTS_APPROVED:'true', NEWSLETTER_CONSENT_FLOW:'pd-then-mailing-v1',
       NEWSLETTER_LIST_ID:'1', NEWSLETTER_LIST_UUID:'11111111-1111-4111-8111-111111111111',
       NEWSLETTER_BRIDGE_SECRET:'b'.repeat(64), NEWSLETTER_HMAC_SECRET:'a'.repeat(64),
       NEWSLETTER_DATA_CONSENT_VERSION:'test-data-v1', NEWSLETTER_EMAIL_CONSENT_VERSION:'test-email-v1',
       NEWSLETTER_DATA_CONSENT_SHA256:hash('Test data consent'), NEWSLETTER_EMAIL_CONSENT_SHA256:hash('Test email consent'),
       LEAD_LOG_DIR:temp,
     });
+    delete process.env.NEWSLETTER_CONSENT_FLOW; assert.equal(getNewsletterConfig(),null);
+    process.env.NEWSLETTER_CONSENT_FLOW='pd-then-mailing-v1';
     const cfg = getNewsletterConfig();
     assert.ok(cfg);
     const docs = path.join(cfg.directory, 'documents');
@@ -34,22 +36,23 @@ const { getNewsletterConfig, assertConsentSnapshots, reserveNewsletter, finishNe
     await assertConsentSnapshots(cfg);
     await assert.rejects(() => assertConsentSnapshots({...cfg,email:{...cfg.email,sha256:'c'.repeat(64)}}));
     const now = new Date('2026-12-24T12:00:00Z');
-    const one = await reserveNewsletter(cfg,'first@example.invalid','blog-test',now);
-    assert.equal(one.kind,'new');
+    const one = await reserveNewsletter(cfg,'first@example.invalid','blog-test',now,'request-checklist');
+    assert.equal(one.kind,'new'); assert.equal(one.record.requestAction.action,'request-checklist'); assert.equal(one.record.requestAction.label,'Подписаться и получить чек-лист');
+    await assert.rejects(() => reserveNewsletter(cfg,'bad@example.invalid','blog-test',now,'other'));
     await finishNewsletter(cfg,one.record,true);
-    assert.equal((await reserveNewsletter(cfg,'first@example.invalid','blog-test',now)).kind,'duplicate');
-    for (let i=0;i<39;i++) assert.equal((await reserveNewsletter(cfg,'mock'+i+'@example.invalid','blog-test',now)).kind,'new');
-    assert.equal((await reserveNewsletter(cfg,'other@example.invalid','blog-test',now)).kind,'limit');
+    assert.equal((await reserveNewsletter(cfg,'first@example.invalid','blog-test',now,'request-checklist')).kind,'duplicate');
+    for (let i=0;i<39;i++) assert.equal((await reserveNewsletter(cfg,'mock'+i+'@example.invalid','blog-test',now,'request-checklist')).kind,'new');
+    assert.equal((await reserveNewsletter(cfg,'other@example.invalid','blog-test',now,'request-checklist')).kind,'limit');
     const boundary = {...cfg,directory:path.join(temp,'boundary')};
     const before = new Date('2026-12-31T23:59:30Z');
-    for(let i=0;i<40;i++) assert.equal((await reserveNewsletter(boundary,'boundary'+i+'@example.invalid','blog-test',before)).kind,'new');
-    assert.equal((await reserveNewsletter(boundary,'midnight@example.invalid','blog-test',new Date('2027-01-01T00:01:00Z'))).kind,'limit');
-    assert.equal((await reserveNewsletter(boundary,'next-hour@example.invalid','blog-test',new Date('2027-01-01T01:01:00Z'))).kind,'limit');
-    assert.equal((await reserveNewsletter(boundary,'next-day@example.invalid','blog-test',new Date('2027-01-02T00:01:00Z'))).kind,'new');
+    for(let i=0;i<40;i++) assert.equal((await reserveNewsletter(boundary,'boundary'+i+'@example.invalid','blog-test',before,'request-checklist')).kind,'new');
+    assert.equal((await reserveNewsletter(boundary,'midnight@example.invalid','blog-test',new Date('2027-01-01T00:01:00Z'),'request-checklist')).kind,'limit');
+    assert.equal((await reserveNewsletter(boundary,'next-hour@example.invalid','blog-test',new Date('2027-01-01T01:01:00Z'),'request-checklist')).kind,'limit');
+    assert.equal((await reserveNewsletter(boundary,'next-day@example.invalid','blog-test',new Date('2027-01-02T00:01:00Z'),'request-checklist')).kind,'new');
     console.log('PASS rolling caps cannot reset at year/month/day boundary');
     const content = await fs.readFile(path.join(cfg.directory,'2026-12.jsonl'),'utf8');
     assert.ok(!content.includes('@example.invalid'));
-    assert.ok(content.includes('test-data-v1') && content.includes('test-email-v1'));
+    assert.ok(content.includes('test-data-v1') && !content.includes('test-email-v1')); assert.equal(one.record.emailConsent,undefined);
     for (let i=0;i<6;i++) assert.ok(allowNewsletterIp('192.0.2.1',cfg.hmacKey,now.getTime()));
     assert.ok(!allowNewsletterIp('192.0.2.1',cfg.hmacKey,now.getTime()));
 

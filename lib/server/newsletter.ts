@@ -19,7 +19,8 @@ export type NewsletterConfig = {
 type Record = {
   id: string; emailHmac: string; event: 'attempt' | 'accepted' | 'failed';
   receivedAt: string; sourceSlug: string;
-  dataConsent: ConsentDoc; emailConsent: ConsentDoc;
+  dataConsent: ConsentDoc; emailConsent?: ConsentDoc;
+  requestAction?: { action: 'request-checklist'; label: string; notice: string };
 };
 
 const safeVersion = /^[a-zA-Z0-9._-]{1,64}$/;
@@ -32,6 +33,7 @@ export function getNewsletterConfig(): NewsletterConfig | null {
   const e = process.env;
   const listId = Number(e.NEWSLETTER_LIST_ID);
   if (e.NEWSLETTER_ENABLED !== 'true' || e.NEWSLETTER_CONSENTS_APPROVED !== 'true' ||
+      e.NEWSLETTER_CONSENT_FLOW !== 'pd-then-mailing-v1' ||
       !Number.isSafeInteger(listId) || listId < 1 ||
       !sha256.test(e.NEWSLETTER_BRIDGE_SECRET || '') ||
 
@@ -96,7 +98,8 @@ export type ReserveResult = { kind: 'new'; record: Record } | { kind: 'duplicate
 // The site runs one Node process. Persistent monthly ledgers keep the cap
 // and address deduplication through restarts. No plain e-mail, IP or payload
 // is ever written to this audit ledger. A failed attempt still costs quota.
-export function reserveNewsletter(cfg: NewsletterConfig, email: string, sourceSlug: string, now = new Date()): Promise<ReserveResult> {
+export function reserveNewsletter(cfg: NewsletterConfig, email: string, sourceSlug: string, now = new Date(), action: 'request-checklist'): Promise<ReserveResult> {
+  if (action !== 'request-checklist') return Promise.reject(new Error('Invalid checklist request action'));
   return serial(async () => {
     const hash = createHmac('sha256', cfg.hmacKey).update(email).digest('hex');
     // Rolling windows across midnight and month boundaries. Read at most three
@@ -106,8 +109,7 @@ export function reserveNewsletter(cfg: NewsletterConfig, email: string, sourceSl
     const rows = (await Promise.all(Array.from(months).map(month => records(cfg.directory, month)))).flat();
     if (rows.some(row => !Number.isFinite(Date.parse(row.receivedAt)) || Date.parse(row.receivedAt) > t)) throw new Error('Invalid newsletter ledger clock');
     const recent = rows.filter(row => row.emailHmac === hash && t - Date.parse(row.receivedAt) < DAY_MS &&
-      row.dataConsent.sha256 === cfg.data.sha256 && row.emailConsent.sha256 === cfg.email.sha256 &&
-      row.dataConsent.version === cfg.data.version && row.emailConsent.version === cfg.email.version);
+      row.dataConsent.sha256 === cfg.data.sha256 && row.dataConsent.version === cfg.data.version && row.requestAction?.action === action);
     if (recent.some(row => row.event === 'accepted') ||
         recent.some(row => row.event === 'attempt' && t - Date.parse(row.receivedAt) < 15 * 60_000)) return { kind: 'duplicate' };
     const attempts = rows.filter(row => row.event === 'attempt');
@@ -116,7 +118,7 @@ export function reserveNewsletter(cfg: NewsletterConfig, email: string, sourceSl
         attempts.filter(row => t - Date.parse(row.receivedAt) < HOUR_MS).length >= MAX_ATTEMPTS_HOUR) return { kind: 'limit' };
     const record: Record = {
       id: randomUUID(), emailHmac: hash, event: 'attempt', receivedAt: now.toISOString(), sourceSlug,
-      dataConsent: cfg.data, emailConsent: cfg.email,
+      dataConsent: cfg.data, requestAction: {action, label: 'Подписаться и получить чек-лист', notice: 'Что продумать до начала работ, чтобы не забыть важное.'},
     };
     await append(cfg.directory, record); // fail closed: record evidence before accepting contact.
     return { kind: 'new', record };

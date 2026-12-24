@@ -70,19 +70,22 @@ check('Avoid placing newsletter adjacent to an existing commercial note', () => 
   assert.equal(await getNewsletterUiConfig(), null);
   console.log('PASS UI gate fails closed for missing config or mismatched snapshots');
 })().catch(err => { console.error(err); process.exitCode = 1; });
-check('Accessible SSR form: labeled email, separate unchecked required consents and disabled until hydration', () => {
+check('Accessible SSR form: labeled email, one unchecked required PD consent and explicit subscribe action and disabled until hydration', () => {
   const markup = renderToStaticMarkup(React.createElement(NewsletterSignup, { sourceSlug:'osveshchenie-v-vannoy', dataConsentVersion:'v-data', consentVersion:'v-mail' }));
   assert.match(markup, /aria-labelledby="newsletter-title"/);
   assert.match(markup, /<span class="sr-only">Электронная почта<\/span>/);
   assert.match(markup, /<fieldset disabled=""/);
   assert.match(markup, /method="post" action="\/api\/newsletter\/subscribe"/);
   assert.match(markup, /type="email"[^>]+required=""/);
-  assert.equal((markup.match(/type="checkbox"/g)||[]).length, 2);
+  assert.equal((markup.match(/type="checkbox"/g)||[]).length, 1);
   assert.match(markup, /name="dataConsent" value="yes"/);
-  assert.match(markup, /name="consent" value="yes"/);
+  assert.doesNotMatch(markup, /name="consent"/);
+  assert.match(markup, /name="requestAction" value="request-checklist"/);
+  assert.match(markup, /Подписаться и получить чек-лист/);
+  assert.doesNotMatch(markup, /Письма о ремонте раз в неделю|Чек-лист откроется после подтверждения/);
   assert.doesNotMatch(markup, /\bchecked=/);
   assert.match(markup, /href="\/newsletter\/data-consent"/);
-  assert.match(markup, /href="\/newsletter\/mailing-consent"/);
+  assert.doesNotMatch(markup, /href="\/newsletter\/mailing-consent"/);
   assert.match(markup, /role="status" aria-live="polite"/);
   assert.match(markup, /ym-hide-content/);
   assert.match(markup, /ym-disable-keys/);
@@ -113,7 +116,7 @@ async function testSubmit(status, expectedMessage, values = {}) {
     useRef() { return ref; },
     useEffect() {},
   };
-  const formValues = { email:'  preview@example.test  ', dataConsent:'yes', consent:'yes', ...values };
+  const formValues = { email:'  preview@example.test  ', dataConsent:'yes', action:'request-checklist', ...values };
   const { NewsletterSignup: Mocked } = transpile('components/blog/NewsletterSignup.tsx', id => {
     if (id === '@/lib/analytics/metrika') return { trackNewsletterSubmitAccepted() { goals++; } };
     if (id === 'react') return reactMock;
@@ -134,11 +137,11 @@ async function testSubmit(status, expectedMessage, values = {}) {
   }
   const submit = findForm(tree).props.onSubmit;
   const form = { checkValidity() { return true; }, reportValidity() { reported++; }, reset() { resets++; } };
-  const event = { preventDefault() {}, currentTarget: form };
+  const event = { preventDefault() {}, currentTarget: form, nativeEvent:{submitter:formValues.action ? {name:'requestAction',value:formValues.action,form} : null} };
   const first = submit(event);
   const duplicate = submit(event);
   await Promise.all([first, duplicate]);
-  if (!formValues.dataConsent || !formValues.consent) {
+  if (!formValues.dataConsent || formValues.action!=='request-checklist') {
     assert.equal(calls.length, 0);
     assert.ok(reported > 0);
     assert.equal(goals, 0);
@@ -149,7 +152,7 @@ async function testSubmit(status, expectedMessage, values = {}) {
   assert.equal(url, '/api/newsletter/subscribe');
   assert.equal(opts.method, 'POST');
   assert.equal(opts.credentials, 'same-origin');
-  assert.deepEqual(JSON.parse(opts.body), { email:'preview@example.test', dataConsent:true, consent:true, sourceSlug:'osveshchenie-v-vannoy', dataConsentVersion:'v-data', consentVersion:'v-mail' });
+  assert.deepEqual(JSON.parse(opts.body), { email:'preview@example.test', dataConsent:true, requestAction:'request-checklist', sourceSlug:'osveshchenie-v-vannoy', dataConsentVersion:'v-data' });
   assert.match(setters[3].value, expectedMessage);
   assert.equal(goals, status === 202 ? 1 : 0);
   assert.equal(resets, status === 202 ? 1 : 0);
@@ -164,7 +167,7 @@ async function testSubmit(status, expectedMessage, values = {}) {
   await testSubmit(429, /Слишком много попыток/);
   await testSubmit(503, /Не удалось принять/);
   await testSubmit(202, /ignored/, {dataConsent:''});
-  await testSubmit(202, /ignored/, {consent:''});
-  console.log('PASS mock API: 202/400/409/429/503, separate consent enforcement, no duplicate in-flight submission');
+  await testSubmit(202, /ignored/, {action:''});
+  console.log('PASS mock API: 202/400/409/429/503, explicit submitter action and PD consent enforcement, no duplicate in-flight submission');
   console.log('Newsletter UI tests completed. No network calls.');
 })().catch(err => {console.error(err); process.exitCode = 1;});

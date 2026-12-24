@@ -16,7 +16,7 @@ export default async function NewsletterConsentDocument({ params }: { params: { 
   try { body = await readConsentSnapshot(cfg, prefix); }
   catch { notFound(); }
   const title = prefix === 'data' ? 'Согласие на обработку персональных данных для подписки' : 'Согласие на получение рассылки';
-  return <><BlogHeader /><main className="min-h-dvh bg-site" style={{ paddingTop: '71px' }}>
+  return <><BlogHeader document /><main className="min-h-dvh bg-site" style={{ paddingTop: '71px' }}>
     <article className="max-w-[760px] mx-auto px-6 py-12 sm:py-16">
       <h1 className="font-extrabold text-[26px] sm:text-[34px] text-ink leading-tight tracking-tight mb-3">{title}</h1>
       <p className="text-[14px] text-muted">Версия: {cfg[prefix].version}</p>

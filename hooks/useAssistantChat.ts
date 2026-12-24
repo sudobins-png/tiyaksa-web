@@ -43,9 +43,13 @@ function loadStored(): Stored | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as Stored;
-    if (!Array.isArray(data.messages) || Date.now() - data.updatedAt > MAX_AGE_MS) return null;
+    if (!Array.isArray(data.messages) || !Number.isFinite(data.updatedAt) || Date.now() - data.updatedAt > MAX_AGE_MS || data.updatedAt > Date.now()) {
+      localStorage.removeItem(STORAGE_KEY);
+      return null;
+    }
     return data;
   } catch {
+    try { localStorage.removeItem(STORAGE_KEY); } catch { /* storage unavailable */ }
     return null;
   }
 }

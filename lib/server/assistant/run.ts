@@ -96,10 +96,10 @@ export async function runAssistant({ client, messages, prefs, emit, signal }: Ru
       console.error('[assistant] Anthropic rate limit');
       emit({ t: 'error', v: MSG_BUSY });
     } else if (err instanceof Anthropic.APIError) {
-      console.error('[assistant] Anthropic API error', err.status, err.message);
+      console.error('[assistant] Anthropic API error', err.status);
       emit({ t: 'error', v: MSG_UNAVAILABLE });
     } else {
-      console.error('[assistant] unexpected error', err);
+      console.error('[assistant] unexpected error');
       emit({ t: 'error', v: MSG_UNAVAILABLE });
     }
   }

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { MAX_HISTORY_MESSAGES, MAX_MESSAGE_CHARS, type AssistantEvent } from '@/lib/assistant/types';
 import { getAnthropic } from '@/lib/server/assistant/client';
+import { getRuGateway } from '@/lib/server/assistant/ruGateway';
+import { runRuAssistant } from '@/lib/server/assistant/runRu';
 import { getClientIp, originAllowed } from '@/lib/server/assistant/http';
 import { acquire, hasBudget } from '@/lib/server/assistant/rateLimit';
 import { preferencesSchema } from '@/lib/server/assistant/tools';
@@ -11,7 +13,13 @@ import { cleanText } from '@/lib/utils/sanitize';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_BODY_BYTES = 40_000;
+const MAX_BODY_CHARS = 40_000;
+const MAX_BODY_WIRE_BYTES = MAX_BODY_CHARS * 4;
+function getBackend() {
+  const selected=process.env.ASSISTANT_PROVIDER || 'anthropic';
+  if(selected==='anthropic') {const client=getAnthropic();return client?{kind:'anthropic' as const,client}:null;}
+  const config=getRuGateway();return config?{kind:'ru' as const,config}:null;
+}
 
 const bodySchema = z.object({
   messages: z
@@ -30,7 +38,7 @@ const bodySchema = z.object({
 // (or once today's budget is spent) visitors never see a chat that can't answer.
 export async function GET() {
   return NextResponse.json(
-    { enabled: getAnthropic() !== null && hasBudget() },
+    { enabled: getBackend() !== null && hasBudget() },
     { headers: { 'Cache-Control': 'no-store' } },
   );
 }
@@ -40,10 +48,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   }
 
-  const raw = await req.text();
-  if (raw.length > MAX_BODY_BYTES) {
-    return NextResponse.json({ error: 'too large' }, { status: 413 });
+  if(req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json') {
+    return NextResponse.json({error:'unsupported media type'},{status:415});
   }
+  if(Number(req.headers.get('content-length'))>MAX_BODY_WIRE_BYTES) return NextResponse.json({error:'too large'},{status:413});
+  const reader=req.body?.getReader();
+  if(!reader) return NextResponse.json({error:'bad request'},{status:400});
+  const decoder=new TextDecoder();let raw='',size=0;
+  try {
+    while(true){
+      const part=await reader.read();if(part.done)break;
+      size+=part.value.byteLength;
+      if(size>MAX_BODY_WIRE_BYTES){await reader.cancel();return NextResponse.json({error:'too large'},{status:413});}
+      raw+=decoder.decode(part.value,{stream:true});
+      if(raw.length>MAX_BODY_CHARS){await reader.cancel();return NextResponse.json({error:'too large'},{status:413});}
+    }
+    raw+=decoder.decode();
+  } catch {return NextResponse.json({error:'bad request'},{status:400});}
+  finally {reader.releaseLock();}
+  if(raw.length>MAX_BODY_CHARS)return NextResponse.json({error:'too large'},{status:413});
 
   let json: unknown;
   try {
@@ -56,8 +79,8 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'bad request' }, { status: 400 });
   }
 
-  const client = getAnthropic();
-  if (!client) {
+  const backend = getBackend();
+  if (!backend) {
     return NextResponse.json({ error: 'not configured' }, { status: 503 });
   }
 
@@ -93,15 +116,11 @@ export async function POST(req: NextRequest) {
         }
       };
       try {
-        await runAssistant({
-          client,
-          messages: history,
-          prefs: parsed.data.preferences ?? {},
-          emit,
-          signal: abort.signal,
-        });
+        const options={messages:history,prefs:parsed.data.preferences??{},emit,signal:abort.signal};
+        if(backend.kind==='anthropic')await runAssistant({client:backend.client,...options});
+        else await runRuAssistant({config:backend.config,...options});
       } catch (err) {
-        console.error('[assistant] route error', err);
+        console.error('[assistant] route error');
         emit({ t: 'error', v: MSG_UNAVAILABLE });
       } finally {
         slot.release();

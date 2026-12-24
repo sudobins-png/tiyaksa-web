@@ -1,0 +1,12 @@
+[Unit]
+Description=TIYAKSA cabinet retention readiness aggregate (report only)
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/tiyaksa-inbox
+UMask=0077
+ExecStart=/usr/bin/docker compose exec -T cabinet node retention.mjs --report
+TimeoutStartSec=60
+NoNewPrivileges=true

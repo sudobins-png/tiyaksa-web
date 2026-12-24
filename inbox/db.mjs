@@ -37,6 +37,10 @@ db.exec(`
  CREATE TABLE IF NOT EXISTS events (
    id INTEGER REFERENCES leads ON DELETE CASCADE, login TEXT, at INTEGER, action TEXT
  );
+ CREATE TABLE IF NOT EXISTS retention_reviews (
+   id INTEGER PRIMARY KEY REFERENCES leads ON DELETE CASCADE,
+   revision INTEGER NOT NULL, contact TEXT NOT NULL, reviewer TEXT NOT NULL, reviewed_at INTEGER NOT NULL
+ );
 `)
 export const one = (q, ...args) => db.prepare(q).get(...args)
 export const all = (q, ...args) => db.prepare(q).all(...args)
@@ -96,6 +100,7 @@ export async function loginSession(login,password) {
     return secret
   })
 }
+export function checkpointDeletedPages() { return one('PRAGMA wal_checkpoint(TRUNCATE)') }
 export function event(id,login,action) {
   run('INSERT INTO events VALUES(?,?,?,?)',id,login,Date.now(),action)
 }

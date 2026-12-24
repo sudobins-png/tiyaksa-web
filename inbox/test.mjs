@@ -124,6 +124,17 @@ try {
   assert.equal((await request('lead/2',edit,cookie)).code,409)
   assert.match((await request('?status=contract',null,cookie)).text,/Договор/)
   assert.match((await request('lead/2',null,cookie)).text,/test note/)
+  const terminal={status:'closed',contact:todayForTest(),note:'review synthetic',revision:0,csrf,retentionReview:'no-contract-no-hold'}
+  function todayForTest(){return new Date(Date.now()+3*3600000).toISOString().slice(0,10)}
+  assert.equal((await request('lead/1',terminal,cookie)).code,303)
+  assert.equal(one('SELECT count(*) n FROM retention_reviews WHERE id=1').n,1)
+  assert.match((await request('lead/1',null,cookie)).text,/Ранее подтверждено/)
+  const {retentionReview,...withoutReview}=terminal
+  assert.equal((await request('lead/1',{...withoutReview,revision:1,note:'changed'},cookie)).code,303)
+  assert.equal(one('SELECT count(*) n FROM retention_reviews WHERE id=1').n,0)
+  assert.equal((await request('lead/2',{...terminal,revision:1},cookie)).code,400)
+  console.log('PASS retention review explicit terminal/date, clears on change, no historical contract review')
+
   await notify(async()=>({ok:false}))
   assert.equal(one('SELECT attempts FROM leads WHERE id=1').attempts,1)
   run('UPDATE leads SET pending=0 WHERE id=1')

@@ -1,4 +1,4 @@
-import { all } from './db.mjs'
+import { all, one } from './db.mjs'
 
 const html = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const time = date => new Intl.DateTimeFormat('ru-RU',{timeZone:'Europe/Moscow',dateStyle:'short',timeStyle:'short'}).format(date)
@@ -49,6 +49,9 @@ export function list(session,url) {
 }
 export function detail(session,row,saved) {
   const d=JSON.parse(row.payload)
+  const retention=one('SELECT revision,contact,reviewed_at FROM retention_reviews WHERE id=?',row.id)
+  const reviewed=retention?.revision===row.revision && retention.contact===row.contact
+  const everContract=Boolean(one("SELECT 1 FROM events WHERE id=? AND action='update:contract' LIMIT 1",row.id))||row.status==='contract'
   const field=(k,v)=> v?`<dt>${k}</dt><dd>${html(v)}</dd>`:''
   const phone=/^\+?[\d ()-]{7,26}$/.test(d.phone||'') ? `<a href="tel:${d.phone.replace(/[ ()-]/g,'')}">${html(d.phone)}</a>` : html(d.phone)
   const offer=d.offerText?.match(/https:\/\/tiyaksa\.ru\/offer\/[A-Za-z0-9_-]+/)
@@ -67,5 +70,6 @@ export function detail(session,row,saved) {
   <label>Статус<select name="status">${[...stages].map(([k,v])=>`<option value="${k}" ${k===row.status?'selected':''}>${v}</option>`).join('')}</select></label>
   <label>Последнее общение<input type="date" name="contact" value="${html(row.contact)}" min="${today(row.created)}" max="${today()}"></label>
   <label>Заметка для сотрудников<textarea rows="5" name="note" maxlength="3000">${html(row.note)}</textarea></label>
+  <div class="retention-review"><h3>Срок хранения</h3>${everContract?'<p>По заявке был договор. Автоматическая очистка исключена.</p>':`<p>${reviewed?'Ранее подтверждено отсутствие договора и иных оснований хранения.':'Нет подтверждения для автоматической очистки.'} При изменении карточки подтверждение требуется заново.</p><label><input type="checkbox" name="retentionReview" value="no-contract-no-hold"> Подтверждаю: общение завершено, договор не заключался, нет спора, обязательства или иного законного основания хранения.</label>`}</div>
   <button>Сохранить</button></form><small>${row.editor?'Обновил '+html(row.editor):''}</small></section></div>`,session)
 }

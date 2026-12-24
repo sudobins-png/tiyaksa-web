@@ -145,10 +145,19 @@ export const cabinet=wrap(async(req,res,send)=>{
   if (!stages.has(status) || note.length>3000 || (contact && (!/^\d{4}-\d\d-\d\d$/.test(contact) ||
       contact<today(row.created) || contact>today() || !Number.isFinite(Date.parse(contact)) ||
       new Date(contact).toISOString().slice(0,10)!==contact))) return send(400,'Проверьте поля и дату.')
+  const review=form.get('retentionReview')==='no-contract-no-hold'
+  if(review && (!['closed','spam'].includes(status)||!contact||row.status==='contract'||one("SELECT 1 FROM events WHERE id=? AND action='update:contract' LIMIT 1",id))) return send(400,'Для подтверждения срока укажите завершённый статус и дату последнего общения. Заявки с договором исключены.')
   const changed=transaction(()=>{
     const result=run('UPDATE leads SET status=?,contact=?,note=?,editor=?,revision=revision+1 WHERE id=? AND revision=?',
       status,contact,note,session.login,id,form.get('revision'))
-    if (result.changes) event(id,session.login,'update:'+status)
+    if (result.changes) {
+      event(id,session.login,'update:'+status)
+      run('DELETE FROM retention_reviews WHERE id=?',id)
+      if(review){
+        run('INSERT INTO retention_reviews VALUES(?,?,?,?,?)',id,Number(form.get('revision'))+1,contact,session.login,Date.now())
+        event(id,session.login,'retention:reviewed')
+      }
+    }
     return result.changes
   })
   if (!changed) return send(409,'Заявка уже изменена. Обновите карточку перед сохранением.')

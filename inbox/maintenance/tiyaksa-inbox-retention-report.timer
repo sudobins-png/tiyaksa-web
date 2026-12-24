@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily TIYAKSA cabinet retention report, no deletion
+
+[Timer]
+OnCalendar=*-*-* 02:45:00 UTC
+Persistent=true
+AccuracySec=1min
+Unit=tiyaksa-inbox-retention-report.service
+
+[Install]
+WantedBy=timers.target

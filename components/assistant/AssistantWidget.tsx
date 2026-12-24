@@ -12,7 +12,7 @@ import { HandoffCard } from './HandoffCard';
 import { OfferCard } from './OfferCard';
 
 const GREETING =
-  'Здравствуйте! Меня зовут Лев, я личный управляющий ТиЯКСа.Ремонт. Подскажу по видам ремонта, срокам и стоимости и помогу с персональным расчётом. С чего начнём?';
+  'Здравствуйте! Я Лев, ИИ-помощник ТиЯКСа.Ремонт. Помогу выбрать вид ремонта, оценить сроки и рассчитать стоимость. С чего начнём?';
 
 const QUICK_REPLIES = ['Сколько стоит ремонт?', 'Чем отличаются виды ремонта?', 'Посчитать мою квартиру'];
 
@@ -174,7 +174,7 @@ export function AssistantWidget() {
           <motion.div
             id="assistant-panel"
             role="dialog"
-            aria-label="Чат со Львом, ТиЯКСа.Ремонт"
+            aria-label="Чат с ИИ-помощником ТиЯКСа.Ремонт"
             initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
@@ -188,7 +188,7 @@ export function AssistantWidget() {
                 <p className="m-0 truncate text-[15px] font-extrabold leading-tight text-forest sm:text-[16px]">Лев</p>
                 <p className="m-0 mt-0.5 flex items-center gap-1.5 truncate text-[12px] leading-tight text-muted">
                   <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#22c55e]" aria-hidden />
-                  Онлайн · личный управляющий
+                  ИИ-помощник ТиЯКСа.Ремонт
                 </p>
               </div>
               <button
@@ -306,7 +306,7 @@ export function AssistantWidget() {
 
             <div className="border-t border-[#ecefec] bg-white px-3 pb-3 pt-2.5">
               <p className="mb-2 text-[12px] leading-snug text-muted">
-                Ответы готовит ИИ-сервис Anthropic. Не отправляйте в чат контакты и документы.{' '}
+                Не отправляйте контакты, адрес и документы.{' '}
                 <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline">Обработка данных</a>
               </p>
               <form
@@ -360,7 +360,7 @@ export function AssistantWidget() {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          aria-label={open ? 'Закрыть чат со Львом' : 'Открыть чат со Львом'}
+          aria-label={open ? 'Закрыть чат с ИИ-помощником' : 'Открыть чат с ИИ-помощником'}
           aria-expanded={open}
           aria-controls="assistant-panel"
           className="fixed bottom-5 right-5 z-[150] flex h-14 cursor-pointer items-center gap-2.5 rounded-full border-none bg-gold px-4 text-forest ring-2 ring-white/90 shadow-[0_8px_30px_rgba(17,24,17,.30)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-gold-dark sm:px-5"

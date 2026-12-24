@@ -1,0 +1,21 @@
+[Unit]
+Description=TIYAKSA cabinet online SQLite backup and restore verification
+After=docker.service
+
+[Service]
+Type=oneshot
+User=root
+UMask=0077
+ExecStart=/usr/bin/python3 /root/tiyaksa-inbox/maintenance/backup.py
+TimeoutStartSec=150
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/root/backups/tiyaksa-inbox
+ReadOnlyPaths=/root/tiyaksa-inbox/store
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+PrivateDevices=true
+RestrictAddressFamilies=AF_UNIX
+MemoryMax=192M

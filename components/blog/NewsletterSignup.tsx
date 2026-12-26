@@ -49,7 +49,7 @@ export function NewsletterSignup({ sourceSlug, dataConsentVersion, consentVersio
         // subscription confirmation or successful delivery of the email.
         form.reset();
         setAccepted(true);
-        setMessage('Проверьте почту. Если подписка требует подтверждения, придёт письмо со ссылкой. После подтверждения откроется чек-лист.');
+        setMessage('Проверьте почту. Письмо с чек-листом может попасть в папки «Оповещения» или «Спам».');
         trackNewsletterSubmitAccepted();
       } else if (response.status === 409) {
         setStaleConsents(true);
@@ -84,7 +84,7 @@ export function NewsletterSignup({ sourceSlug, dataConsentVersion, consentVersio
         <div>
           <span className="tx-nl-kicker">Бесплатно за подписку</span>
           <h2 id="newsletter-title">Чек-лист подготовки к ремонту</h2>
-          <p className="tx-nl-description">Что продумать до начала работ, чтобы не забыть важное.</p>
+          {!accepted && <p className="tx-nl-description">Что продумать до начала работ, чтобы не забыть важное.</p>}
         </div>
       </div>
       {/*
